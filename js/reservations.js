@@ -30,6 +30,62 @@ function bindGuestStatus(nameId, phoneId, badgeId) {
   if (phoneEl) phoneEl.addEventListener('input', update);
   update();
 }
+// ── 예약 추가 시 이름으로 기존 손님 찾기 → 눌러서 이름·연락처 자동 입력 ──
+function phoneToInputVal(phone) {
+  var d = (phone||'').replace(/\D/g,'');
+  if (d.length === 11 && d.indexOf('010') === 0) d = d.slice(3);
+  if (d.length === 8) return d.slice(0,4) + '-' + d.slice(4);
+  return d;
+}
+function bindGuestSuggest(nameId, phoneId, boxId) {
+  var nameEl = document.getElementById(nameId), phoneEl = document.getElementById(phoneId), box = document.getElementById(boxId);
+  if (!nameEl || !phoneEl || !box) return;
+  var custList = getAllCustomers().filter(function(c){ return c.phone && c.name; });
+  function hide() { box.innerHTML = ''; box.classList.remove('show'); }
+  function update() {
+    var q = nameEl.value.trim().toLowerCase();
+    var qd = q.replace(/\D/g,'');
+    if (!q) { hide(); return; }
+    var curPh = phoneEl.value.replace(/\D/g,'');
+    var list = custList.filter(function(c) {
+      var nm = c.name.toLowerCase();
+      return nm.indexOf(q) >= 0 || (qd.length >= 3 && c.phone.replace(/\D/g,'').indexOf(qd) >= 0);
+    });
+    // 이미 고른 손님(이름·번호 모두 일치)만 남으면 목록 숨김
+    if (list.length === 1 && list[0].name.toLowerCase() === q && list[0].phone.replace(/\D/g,'').slice(-8) === curPh) { hide(); return; }
+    list.sort(function(a, b) {
+      var as = a.name.toLowerCase().indexOf(q) === 0 ? 0 : 1, bs = b.name.toLowerCase().indexOf(q) === 0 ? 0 : 1;
+      if (as !== bs) return as - bs;
+      if ((b.total||0) !== (a.total||0)) return (b.total||0) - (a.total||0);
+      return (b.last||'') > (a.last||'') ? 1 : -1;
+    });
+    list = list.slice(0, 6);
+    if (!list.length) { hide(); return; }
+    box.innerHTML = '<div class="guest-suggest-hd">기존 손님 · 눌러서 불러오기</div>'
+      + list.map(function(c, i) {
+        return '<button type="button" class="guest-suggest-item" data-i="'+i+'">'
+          + '<span class="guest-suggest-nm">'+esc(c.name)+'</span>'
+          + '<span class="guest-suggest-ph">'+esc(c.phone)+'</span>'
+          + '<span class="guest-suggest-meta">'+(c.total ? c.total+'회' + (c.last ? ' · '+fmtDateShort(c.last) : '') : '방문 전')+'</span>'
+          + '</button>';
+      }).join('');
+    box.classList.add('show');
+    box.querySelectorAll('.guest-suggest-item').forEach(function(btn) {
+      btn.addEventListener('click', function() {
+        var c = list[+this.getAttribute('data-i')];
+        if (!c) return;
+        nameEl.value = c.name;
+        phoneEl.value = phoneToInputVal(c.phone);
+        // 신규/기존 손님 표시 갱신
+        nameEl.dispatchEvent(new Event('input'));
+        phoneEl.dispatchEvent(new Event('input'));
+        hide();
+      });
+    });
+  }
+  nameEl.addEventListener('input', update);
+  phoneEl.addEventListener('input', update);
+}
 // 이미 저장된 예약 레코드(완성된 전화번호 보유)로 기존 고객 매칭
 function matchGuestByRecord(custList, r) {
   var full = (r.phone||'').replace(/\D/g,'');
@@ -69,8 +125,8 @@ function renderReservations(){
     renderCustTab();
   }
 }
-function openAddRv(){
-  gvRvAdd=2; var df=calSel||today(), avTids=[];
+function openAddRv(date){
+  gvRvAdd=2; var df=(typeof date==='string'&&date)?date:(schedSelDate||calSel||today()), avTids=[];
   var allT=S.tables.filter(function(t){return !isSlaveTbl(t.id);});
   allT.sort(function(a,b){var av=a.st==='empty'?0:1,bv=b.st==='empty'?0:1;if(av!==bv)return av-bv;return String(a.n).localeCompare(String(b.n),'ko');});
   var tpH='<div style="display:flex;flex-wrap:wrap;gap:5px" id="avtbl">'
@@ -80,6 +136,7 @@ function openAddRv(){
     +'<div class="mb"><div class="g2">'
     +'<div class="fg"><label class="fl">이름 *</label><input class="fi" id="avn" placeholder="홍길동"></div>'
     +'<div class="fg"><label class="fl">연락처</label>'+phHtml('avp','')+'</div></div>'
+    +'<div class="guest-suggest" id="avsuggest"></div>'
     +'<div class="guest-status" id="avguest"></div>'
     +'<div class="g2"><div class="fg"><label class="fl">날짜 *</label><input class="fi" id="avd" type="date" value="'+df+'"></div>'
     +'<div class="fg"><label class="fl">시간 *</label><input class="fi" id="avt" type="time" value="18:00"></div></div>'
@@ -88,7 +145,7 @@ function openAddRv(){
     +'<div class="fg"><label class="fl">태그(선택)</label>'+tagHtml('avtags',[])+'</div>'
     +'<div class="fg"><label class="fl">메모</label><textarea class="fi" id="avm" placeholder="알레르기, 특별 요청 등…"></textarea></div>'
     +'<button class="ab" style="background:var(--green);width:100%" id="avsubmit">예약 등록</button></div>');
-  bindPh('avp'); bindTag('avtags'); bindGuestStatus('avn','avp','avguest');
+  bindPh('avp'); bindTag('avtags'); bindGuestStatus('avn','avp','avguest'); bindGuestSuggest('avn','avp','avsuggest');
   var tp=document.getElementById('avtbl');
   var info=document.getElementById('avtbl-info');
   function updateInfo(){

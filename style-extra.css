@@ -6,6 +6,8 @@
 /* ====== 이미지 탭 ====== */
 #images{flex:1;min-width:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:10px;display:none;flex-direction:column;gap:10px;}
 #images.on{display:flex;}
+/* 세로 flex 안에서 이미지가 많아지면 검색줄·카테고리줄이 눌려 찌그러지지 않도록 고정 높이 유지 */
+#images>*{flex-shrink:0;}
 .img-upload-btn{white-space:nowrap;flex-shrink:0;cursor:pointer;display:flex;align-items:center;}
 #img-cats{display:flex;gap:4px;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding-bottom:2px;align-items:center;}
 #img-cats::-webkit-scrollbar{display:none;}

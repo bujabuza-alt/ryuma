@@ -34,22 +34,12 @@ document.getElementById('schcal-n').addEventListener('click', function() {
   if (schedCalMonth > 11) { schedCalMonth = 0; schedCalYear++; }
   renderSchedView();
 });
-document.getElementById('bschcaltoday').addEventListener('click', function() {
-  var now = new Date();
-  schedCalYear = now.getFullYear();
-  schedCalMonth = now.getMonth();
-  schedSelDate = today();
-  renderSchedView();
-});
 document.getElementById('schcal-date-close').addEventListener('click', function() {
   schedSelDate = null;
   var panel = document.getElementById('schcal-date-panel');
   if (panel) panel.classList.remove('open');
   var gEl = document.getElementById('schcal-g');
   if (gEl) gEl.querySelectorAll('[data-date]').forEach(function(e){ e.classList.remove('sel'); });
-});
-document.getElementById('schv-btn-rv-menu').addEventListener('click', function() {
-  openRvActionMenu();
 });
 
 // ── 확인 사항 (구 주의사항 + 마감 체크리스트 통합, 카테고리 동적 관리) ──
