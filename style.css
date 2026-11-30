@@ -302,6 +302,14 @@ textarea.fi{resize:none;min-height:60px;}
 .guest-status.show{display:flex;}
 .guest-status.new{background:rgba(42,114,200,.12);color:var(--blue);}
 .guest-status.returning{background:rgba(42,154,90,.12);color:var(--green);}
+.guest-suggest{display:none;flex-direction:column;background:var(--surf2);border:1px solid var(--border2);border-radius:10px;overflow:hidden;margin:-2px 0 8px;}
+.guest-suggest.show{display:flex;}
+.guest-suggest-hd{font-size:11px;font-weight:700;color:var(--text3);padding:6px 11px 4px;}
+.guest-suggest-item{display:flex;align-items:center;gap:8px;width:100%;padding:9px 11px;border:none;border-top:1px solid var(--border);background:none;font-family:inherit;text-align:left;cursor:pointer;color:var(--text);}
+.guest-suggest-item:active{background:var(--surf3);}
+.guest-suggest-nm{font-size:13px;font-weight:800;flex-shrink:0;}
+.guest-suggest-ph{font-size:12px;color:var(--text2);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.guest-suggest-meta{font-size:11px;font-weight:700;color:var(--green);flex-shrink:0;}
 .tpb{padding:11px 13px;background:var(--surf2);border:1px solid var(--border2);border-radius:10px;cursor:pointer;display:flex;justify-content:space-between;align-items:center;font-size:14px;font-weight:700;width:100%;color:var(--text);font-family:inherit;}
 .tps{color:var(--text3);font-size:12px;font-weight:500;}
 .tpb.on{border-color:var(--blue);background:rgba(42,114,200,.12);color:var(--blue);}
@@ -447,20 +455,21 @@ textarea.fi{resize:none;min-height:60px;}
   border: 1px solid var(--border);
   padding: 12px;
 }
-.schcal-actions {
+.schcal-inline-actions {
   display: flex;
   gap: 8px;
-  margin-bottom: 10px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
 }
-.schcal-actions .cal-today-btn,
-.schcal-actions .schv-rv-action-btn {
+.schcal-inline-actions .cal-today-btn,
+.schcal-inline-actions .schv-rv-action-btn {
   flex: 1;
   padding: 9px 0;
   font-size: 12px;
   text-align: center;
   border-radius: 9px;
 }
-.schcal-actions .cal-today-btn {
+.schcal-inline-actions .cal-today-btn {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1037,7 +1046,7 @@ body.light .schrv-tag-call { color: #c03060; }
   transition: max-height 0.32s ease, opacity 0.24s ease, margin-top 0.32s ease, margin-bottom 0.32s ease;
 }
 .schcal-inline-panel.open {
-  max-height: 760px;
+  max-height: 860px;
   opacity: 1;
   margin-top: 6px;
   margin-bottom: 4px;

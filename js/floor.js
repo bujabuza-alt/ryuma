@@ -143,13 +143,14 @@ function deleteCustomer(phone) {
   saveData();
   renderCustTab();
 }
-function openRvActionMenu() {
+// date: 예약을 추가할 날짜 (선택한 날짜 패널에서 열 때 그 날짜로 채움)
+function openRvActionMenu(date) {
   showModal('<div class="md-hd"><span class="md-title">예약 추가</span><button class="md-x" id="mxbtn" aria-label="닫기">×</button></div>'
     +'<div class="mb">'
     +'<button class="ab" style="background:var(--red);width:100%;font-size:15px;padding:16px 0" id="rv-menu-new">＋ 새 예약 등록</button>'
     +'<button class="ab" style="background:var(--surf2);color:var(--text2);width:100%;font-size:13px;padding:13px 0;border:1px solid var(--border2)" id="rv-menu-img">📷 이미지 불러오기</button>'
     +'</div>');
-  document.getElementById('rv-menu-new').addEventListener('click', function(){ closeModal(); setTimeout(openAddRv, 100); });
+  document.getElementById('rv-menu-new').addEventListener('click', function(){ closeModal(); setTimeout(function(){ openAddRv(date); }, 100); });
   document.getElementById('rv-menu-img').addEventListener('click', function(){ closeModal(); setTimeout(openNaverImport, 100); });
 }
 // ── 손님 목록 정렬·묶음 ──
@@ -1300,6 +1301,13 @@ function buildInlinePanelHTML(date) {
     + '<button class="schcal-inline-close" data-close="1">×</button>'
     + '</span>'
     + '</div>'
+    // 선택한 날짜 안의 버튼: 오늘로 바로가기(오늘이 아닌 날짜에서만) + 예약 추가
+    + '<div class="schcal-inline-actions">'
+    + (date !== today()
+      ? '<button type="button" class="cal-today-btn" data-go-today="1"><span class="cal-today-main">오늘로 바로가기</span><span class="cal-today-sub">'+esc(dlabel(today()))+'</span></button>'
+      : '')
+    + '<button type="button" class="schv-rv-action-btn" data-add-rv="'+esc(date)+'">＋ 예약</button>'
+    + '</div>'
     + '<div class="schcal-daymemo">'
     + '<div class="schcal-daymemo-label">당일 메모</div>'
     + '<textarea class="schcal-daymemo-input" data-date="'+esc(date)+'" placeholder="당일 메모를 입력하세요…">'+esc(dayMemo)+'</textarea>'
@@ -1478,9 +1486,6 @@ function renderSchedView() {
   if (mEl) mEl.textContent = schedCalYear+'년 '+(schedCalMonth+1)+'월';
 
   var td = today();
-  var todaySubEl = document.getElementById('cal-today-sub');
-  if (todaySubEl) todaySubEl.textContent = dlabel(td);
-
   if (!gEl) return;
 
   var dows = ['일','월','화','수','목','금','토'];
@@ -1625,6 +1630,24 @@ function renderSchedView() {
       var panels = gEl.querySelectorAll('.schcal-inline-panel');
       panels.forEach(function(p){ p.classList.remove('open'); });
       setTimeout(function(){ renderSchedView(); }, 320);
+    });
+  });
+
+  // 선택한 날짜 패널 안의 버튼: 오늘로 바로가기 / 예약 추가
+  gEl.querySelectorAll('[data-go-today]').forEach(function(btn) {
+    btn.addEventListener('click', function(e) {
+      e.stopPropagation();
+      var now = new Date();
+      schedCalYear = now.getFullYear();
+      schedCalMonth = now.getMonth();
+      schedSelDate = today();
+      renderSchedView();
+    });
+  });
+  gEl.querySelectorAll('[data-add-rv]').forEach(function(btn) {
+    btn.addEventListener('click', function(e) {
+      e.stopPropagation();
+      openRvActionMenu(this.getAttribute('data-add-rv'));
     });
   });
 
