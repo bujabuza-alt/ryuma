@@ -313,12 +313,14 @@ textarea.fi{resize:none;min-height:60px;}
 .tpb{padding:11px 13px;background:var(--surf2);border:1px solid var(--border2);border-radius:10px;cursor:pointer;display:flex;justify-content:space-between;align-items:center;font-size:14px;font-weight:700;width:100%;color:var(--text);font-family:inherit;}
 .tps{color:var(--text3);font-size:12px;font-weight:500;}
 .tpb.on{border-color:var(--blue);background:rgba(42,114,200,.12);color:var(--blue);}
-.g2{display:grid;grid-template-columns:1fr 1fr;gap:9px;}
+/* minmax(0,1fr): 연락처 입력칸의 기본 너비 때문에 옆 칸(이름)이 찌그러지지 않도록 두 칸을 항상 같은 폭으로 */
+.g2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:9px;}
+.g2>*{min-width:0;}
 .phone-wrap{display:flex;align-items:center;border:1px solid var(--border2);border-radius:9px;overflow:hidden;background:var(--surf2);}
 .phone-wrap:focus-within{border-color:var(--red);}
 .phone-pfx{padding:9px 0 9px 11px;font-size:14px;font-weight:700;color:var(--text);white-space:nowrap;flex-shrink:0;}
 .phone-sep{padding:9px 2px;font-size:14px;color:var(--text3);flex-shrink:0;}
-.phone-inp{flex:1;padding:9px 11px 9px 3px;border:none;outline:none;font-size:14px;font-family:inherit;background:transparent;color:var(--text);min-width:0;-webkit-appearance:none;}
+.phone-inp{flex:1;width:100%;padding:9px 11px 9px 3px;border:none;outline:none;font-size:14px;font-family:inherit;background:transparent;color:var(--text);min-width:0;-webkit-appearance:none;}
 .tag-picker{display:flex;flex-wrap:wrap;gap:6px;}
 .tag-pill{padding:5px 11px;border-radius:99px;border:1px solid var(--border2);background:var(--surf2);color:var(--text2);font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;font-family:inherit;}
 .tag-pill.on{border-color:var(--red);background:rgba(196,18,48,.12);color:var(--red2);}
