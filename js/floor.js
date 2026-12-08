@@ -73,6 +73,7 @@ function switchTab(t) {
   document.getElementById('t4').className = 'tab' + (t==='stock'?' on':'');
   document.getElementById('t5').className = 'tab' + (t==='images'?' on':'');
   document.getElementById('t6').className = 'tab' + (t==='staff'?' on':'');
+  document.getElementById('t7').className = 'tab' + (t==='stats'?' on':'');
   document.getElementById('sb').style.display   = t==='floor'?'flex':'none';
   document.getElementById('main').style.display = t==='floor'?'flex':'none';
   if (t==='cust') document.getElementById('cust').classList.add('on');
@@ -82,6 +83,8 @@ function switchTab(t) {
   else document.getElementById('stock').classList.remove('on');
   if (t==='images') document.getElementById('images').classList.add('on');
   else document.getElementById('images').classList.remove('on');
+  document.getElementById('stats-tab').classList.toggle('on', t==='stats');
+  var stTip = document.getElementById('st-tip'); if (stTip) stTip.style.display = 'none';
   if (t==='staff') document.getElementById('staff').classList.add('on');
   else document.getElementById('staff').classList.remove('on');
   // FAB visibility managed here since it lives outside #stock
@@ -98,34 +101,41 @@ function switchTab(t) {
   else if (t==='stock') renderStock();
   else if (t==='images') openImagesTab();
   else if (t==='staff') renderStaffTab();
+  else if (t==='stats') renderStatsTab();
 }
 function getAllCustomers() {
+  // 전화번호는 숫자만 비교해서 묶는다 (010-1234-5678 / 01012345678 을 같은 손님으로)
+  function key(p) { var d = String(p||'').replace(/\D/g,''); return d || String(p||''); }
   var deletedPhones = {};
-  (S.customers||[]).forEach(function(c) { if (c.deleted) deletedPhones[c.phone] = true; });
+  (S.customers||[]).forEach(function(c) { if (c.deleted) deletedPhones[key(c.phone)] = true; });
   var map = {};
   var td = today();
   S.ress.forEach(function(r) {
-    if (!r.phone || deletedPhones[r.phone]) return;
-    if (!map[r.phone]) map[r.phone] = {name:'', phone:r.phone, latestDate:'', visitDates:[], memo:''};
-    if ((r.date||'') >= map[r.phone].latestDate) {
-      map[r.phone].latestDate = r.date||'';
-      map[r.phone].name = r.nm||'';
+    if (!r.phone) return;
+    var k = key(r.phone);
+    if (deletedPhones[k]) return;
+    if (!map[k]) map[k] = {name:'', phone:r.phone, latestDate:'', visitDates:[], memo:''};
+    if ((r.date||'') >= map[k].latestDate) {
+      map[k].latestDate = r.date||'';
+      map[k].name = r.nm||'';
+      map[k].phone = r.phone;
     }
     // 취소되지 않고 방문 날짜가 지난 예약은 자동으로 방문 횟수에 반영
-    if (r.st!=='cancelled' && r.date && r.date<td) map[r.phone].visitDates.push(r.date);
+    if (r.st!=='cancelled' && r.date && r.date<td) map[k].visitDates.push(r.date);
   });
   (S.customers||[]).forEach(function(c) {
-    if (c.deleted) return;
-    if (!map[c.phone]) map[c.phone] = {name:c.name||'', phone:c.phone, latestDate:'', visitDates:[], memo:''};
-    map[c.phone].memo = c.memo||'';
-    if (!map[c.phone].name) map[c.phone].name = c.name||'';
-    if (c.visitDate) map[c.phone].visitDates.push(c.visitDate);
-    if (c.impFirst) map[c.phone].manualFirst = c.impFirst;
-    if (c.impLast)  map[c.phone].manualLast  = c.impLast;
-    if (c.impCount) map[c.phone].manualCount = c.impCount;
+    if (c.deleted || !c.phone) return;
+    var k = key(c.phone);
+    if (!map[k]) map[k] = {name:c.name||'', phone:c.phone, latestDate:'', visitDates:[], memo:''};
+    map[k].memo = c.memo||'';
+    if (!map[k].name) map[k].name = c.name||'';
+    if (c.visitDate) map[k].visitDates.push(c.visitDate);
+    if (c.impFirst) map[k].manualFirst = c.impFirst;
+    if (c.impLast)  map[k].manualLast  = c.impLast;
+    if (c.impCount) map[k].manualCount = c.impCount;
   });
-  return Object.keys(map).map(function(phone) {
-    var c = map[phone]; c.visitDates.sort();
+  return Object.keys(map).map(function(k) {
+    var c = map[k]; c.visitDates.sort();
     var repoFirst = c.visitDates.length ? c.visitDates[0] : null;
     var repoLast  = c.visitDates.length ? c.visitDates[c.visitDates.length-1] : null;
     var repoCount = c.visitDates.length;
@@ -138,7 +148,8 @@ function getAllCustomers() {
 function deleteCustomer(phone) {
   if (!confirm('이 고객 정보를 삭제하시겠습니까?')) return;
   if (!S.customers) S.customers = [];
-  S.customers = S.customers.filter(function(c){ return c.phone !== phone; });
+  var pd = String(phone||'').replace(/\D/g,'');
+  S.customers = S.customers.filter(function(c){ return pd ? String(c.phone||'').replace(/\D/g,'') !== pd : c.phone !== phone; });
   S.customers.push({phone: phone, name: '', memo: '', deleted: true});
   saveData();
   renderCustTab();

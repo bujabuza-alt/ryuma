@@ -9,6 +9,7 @@ document.getElementById('t3').addEventListener('click', function(){ switchTab('c
 document.getElementById('t4').addEventListener('click', function(){ switchTab('stock'); });
 document.getElementById('t5').addEventListener('click', function(){ switchTab('images'); });
 document.getElementById('t6').addEventListener('click', function(){ switchTab('staff'); });
+document.getElementById('t7').addEventListener('click', function(){ switchTab('stats'); });
 document.getElementById('custsrch').addEventListener('input', renderCustTab);
 loadCustSortPref();
 document.getElementById('custsort').addEventListener('change', setCustSort);
