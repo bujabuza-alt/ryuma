@@ -244,6 +244,10 @@ body{font-family:-apple-system,'Apple SD Gothic Neo',sans-serif;background:var(-
 .ci-visit-row:last-child{border-bottom:none;}
 .ci-visit-date{color:var(--text2);font-weight:600;}
 .ci-visit-time{color:var(--text3);font-size:11px;}
+.ci-visit-row.upcoming{box-shadow:inset 3px 0 0 var(--blue);}
+.ci-today{display:inline-block;background:var(--blue);color:#fff;border-radius:99px;padding:1px 7px;font-size:10px;font-weight:800;margin-right:5px;}
+.ci-note{font-size:11px;color:var(--text3);text-align:center;margin:-2px 0 10px;}
+.ci-note-first{color:var(--blue);font-size:12px;}
 .ci-visit-tbl{color:var(--blue);font-weight:700;font-size:11px;}
 /* 손님 정보 탭 */
 #cust{flex:1;min-width:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:10px;display:none;flex-direction:column;gap:8px;}

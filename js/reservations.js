@@ -224,33 +224,63 @@ function openRvDetail(rid){
 }
 function openCustInfo(phone, name) {
   if(!S.customers)S.customers=[];
+  // 전화번호는 숫자만 비교 (010-1234-5678 / 01012345678 등 형식 차이 무시)
+  var pd=(phone||'').replace(/\D/g,'');
+  function samePhone(p){ return !!pd && (p||'').replace(/\D/g,'')===pd; }
   var cust=null;
-  for(var ci=0;ci<S.customers.length;ci++){if(S.customers[ci].phone===phone){cust=S.customers[ci];break;}}
+  for(var ci=0;ci<S.customers.length;ci++){if(!S.customers[ci].deleted&&samePhone(S.customers[ci].phone)){cust=S.customers[ci];break;}}
   if(!cust)cust={phone:phone,name:name,memo:''};
-  // 방문 통계: 취소되지 않고 방문 날짜가 지난 예약을 자동으로 방문 횟수에 반영
   var td=today();
-  var visits=S.ress.filter(function(r){return r.phone===phone&&r.st!=='cancelled'&&r.date&&r.date<td;});
-  visits.sort(function(a,b){return a.date<b.date?-1:1;});
-  var total=visits.length;
-  var first=visits.length?visits[0].date:null;
-  var last=visits.length?visits[visits.length-1].date:null;
-  // 최근 방문 5건 (최신순)
+  var mine=S.ress.filter(function(r){return samePhone(r.phone)&&r.st!=='cancelled'&&r.date;});
+  // 지난 방문: 취소되지 않고 방문 날짜가 지난 예약
+  var visits=mine.filter(function(r){return r.date<td;});
+  visits.sort(function(a,b){return a.date<b.date?-1:a.date>b.date?1:0;});
+  // 예약 일정: 오늘 이후 예약 (노쇼·완료 제외)
+  var upcoming=mine.filter(function(r){return r.date>=td&&r.st!=='noshow'&&r.st!=='completed';});
+  upcoming.sort(function(a,b){return (a.date+(a.time||''))<(b.date+(b.time||''))?-1:1;});
+  // 방문 통계는 손님 탭과 같은 계산(getAllCustomers: 가져온 기록 포함)을 사용
+  var agg=getAllCustomers().filter(function(c){return samePhone(c.phone);})[0];
+  var total=agg?agg.total:visits.length;
+  var first=agg?agg.first:(visits.length?visits[0].date:null);
+  var last=agg?agg.last:(visits.length?visits[visits.length-1].date:null);
   var recent=visits.slice().reverse().slice(0,5);
-  // 아바타 (이름 첫 글자)
   var avatarChar=(cust.name||name||'?').charAt(0);
+  function tblLabel(r){
+    var names=getRvTableIds(r).map(function(tid){var t=S.tables.filter(function(x){return x.id===tid;})[0];return t?t.n:null;}).filter(Boolean);
+    return names.length?'🪑'+esc(names.join(' + ')):'';
+  }
+  function dayShort(s){var p=s.split('-');return ['일','월','화','수','목','금','토'][new Date(+p[0],+p[1]-1,+p[2]).getDay()];}
+  // 예약 일정 HTML
+  var upcomingHtml='';
+  if(upcoming.length){
+    upcomingHtml='<div class="ci-visits ci-upcoming"><div class="ci-visits-hd">예약 일정</div>'
+      +upcoming.map(function(r){
+        var tl=tblLabel(r);
+        return '<div class="ci-visit-row upcoming">'
+          +'<span class="ci-visit-date">'+(r.date===td?'<span class="ci-today">오늘</span>':'')+esc(dlabel(r.date))+'</span>'
+          +'<span class="ci-visit-time">'+(r.time?esc(r.time)+' · ':'')+esc(String(r.g||''))+'명'+(tl?' · '+tl:'')+'</span>'
+          +'</div>';
+      }).join('')
+      +'</div>';
+  }
   // 최근 방문 내역 HTML
   var visitsHtml='';
   if(recent.length){
     visitsHtml='<div class="ci-visits"><div class="ci-visits-hd">최근 방문 내역</div>'
       +recent.map(function(r){
-        var tbl=r.tableId?S.tables.filter(function(t){return t.id===r.tableId;})[0]:null;
+        var tl=tblLabel(r);
         return '<div class="ci-visit-row">'
-          +'<span class="ci-visit-date">'+fmtDateShort(r.date)+'</span>'
-          +(r.time?'<span class="ci-visit-time">'+r.time+'</span>':'')
-          +(tbl?'<span class="ci-visit-tbl">🪑'+esc(tbl.n)+'</span>':'<span class="ci-visit-time">'+r.g+'명</span>')
+          +'<span class="ci-visit-date">'+fmtDateShort(r.date)+' ('+dayShort(r.date)+')</span>'
+          +'<span class="ci-visit-time">'+(r.time?esc(r.time)+' · ':'')+esc(String(r.g||''))+'명'+(tl?' · '+tl:'')+'</span>'
           +'</div>';
       }).join('')
       +'</div>';
+  } else if(total>0&&(first||last)){
+    visitsHtml='<div class="ci-note">가져온 기록: 최초 '+(first?fmtDateShort(first):'—')+' · 최근 '+(last?fmtDateShort(last):'—')+'</div>';
+  }
+  var firstNote='';
+  if(!total&&upcoming.length){
+    firstNote='<div class="ci-note ci-note-first">첫 방문 예정 · <b>'+esc(dlabel(upcoming[0].date))+(upcoming[0].time?' '+esc(upcoming[0].time):'')+'</b></div>';
   }
   showModal('<div class="md-hd"><span class="md-title">고객 정보</span><button class="md-x" id="mxbtn" aria-label="닫기">×</button></div>'
     // 프로필 헤더
@@ -259,12 +289,15 @@ function openCustInfo(phone, name) {
     +'<div class="ci-name">'+esc(cust.name||name)+' 님</div>'
     +'<div class="ci-phone"><a href="tel:'+esc(phone)+'" style="color:var(--blue);text-decoration:none">'+esc(phone)+'</a></div>'
     +'</div>'
+    // 예약 일정
+    +upcomingHtml
     // 통계 그리드
     +'<div class="ci-stats">'
     +'<div class="ci-stat"><div class="ci-stat-n">'+total+'</div><div class="ci-stat-l">총 방문</div></div>'
     +'<div class="ci-stat"><div class="ci-stat-n" style="font-size:12px;margin-top:2px">'+(first?fmtDateShort(first):'—')+'</div><div class="ci-stat-l">최초 방문</div></div>'
     +'<div class="ci-stat"><div class="ci-stat-n" style="font-size:12px;margin-top:2px">'+(last?fmtDateShort(last):'—')+'</div><div class="ci-stat-l">마지막 방문</div></div>'
     +'</div>'
+    +firstNote
     // 최근 방문 내역
     +visitsHtml
     // 메모
@@ -275,8 +308,9 @@ function openCustInfo(phone, name) {
     if(!S.customers)S.customers=[];
     var memo=document.getElementById('ci-memo').value;
     var found=false;
+    // 기존 고객 정보(가져온 방문 기록 등)는 그대로 두고 이름·메모만 갱신
     S.customers=S.customers.map(function(c){
-      if(c.phone===phone){found=true;return{phone:phone,name:name,memo:memo};}
+      if(!found&&!c.deleted&&samePhone(c.phone)){found=true;return Object.assign({},c,{name:c.name||name,memo:memo});}
       return c;
     });
     if(!found)S.customers.push({phone:phone,name:name,memo:memo});

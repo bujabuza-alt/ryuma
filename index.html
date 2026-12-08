@@ -17,6 +17,7 @@
 <link rel="stylesheet" href="style-stock.css">
 <link rel="stylesheet" href="style-extra.css">
 <link rel="stylesheet" href="style-order.css">
+<link rel="stylesheet" href="style-stats.css">
 <link rel="apple-touch-icon" href="app_icon_preview.png">
 </head>
 <body class="light">
@@ -67,6 +68,7 @@
     <button class="tab" id="t5">🖼 이미지</button>
     <button class="tab" id="t6">📅 스케줄</button>
     <button class="tab" id="t3">👤 손님</button>
+    <button class="tab" id="t7">📊 통계</button>
   </div>
   <div id="body">
     <div id="sb">
@@ -196,6 +198,9 @@
       <div id="img-grid"></div>
     </div>
 
+    <!-- 통계 탭 -->
+    <div id="stats-tab"><div id="stats-body"></div></div>
+
     <!-- 스케줄 탭 (구 알바 출퇴근 기록) -->
     <div id="staff">
       <div class="staff-toptabs" id="staff-toptabs">
@@ -234,6 +239,7 @@
 <script src="js/images.js"></script>
 <script src="js/schedule.js"></script>
 <script src="js/attendance.js"></script>
+<script src="js/stats.js"></script>
 <script src="js/init.js"></script>
 <!-- 서비스워커 등록 + 자동 업데이트: 새 배포 감지 시 즉시 반영 (PWA 캐시 지연 방지) -->
 <script>

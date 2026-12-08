@@ -242,6 +242,7 @@ function importBackupFromFile(file) {
     else if (currentTab === 'order') renderOrderTab();
     else if (currentTab === 'images') renderImagesTab();
     else if (currentTab === 'staff') renderStaffTab();
+    else if (currentTab === 'stats') renderStatsTab();
     showToast('백업 파일에서 데이터를 불러왔습니다');
   };
   reader.onerror = function() { alert('파일을 읽는 중 오류가 발생했습니다.'); };
@@ -438,6 +439,7 @@ function applyRemoteSnapshot(d, listenStore) {
   if (currentTab === 'order') renderOrderTab();
   if (currentTab === 'images') renderImagesTab();
   if (currentTab === 'staff') renderStaffTab();
+  if (currentTab === 'stats') renderStatsTab();
 }
 function handleFbListenError(err, listenStore) {
   var code = (err && err.code) || '';
