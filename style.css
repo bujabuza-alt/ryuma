@@ -280,7 +280,8 @@ body{font-family:-apple-system,'Apple SD Gothic Neo',sans-serif;background:var(-
 #mo.on{display:flex;}
 #mo2{display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:1099;align-items:center;justify-content:center;padding:16px;overflow-y:auto;}
 #mo2.on{display:flex;}
-.md{background:var(--surf);border-radius:16px;padding:18px 18px 16px;width:100%;max-width:360px;border:1px solid var(--border2);box-shadow:0 24px 64px rgba(0,0,0,.6);}
+/* margin:auto — 창이 화면보다 길어도 위쪽(첫 입력칸)이 잘리지 않고 스크롤되도록 */
+.md{margin:auto;flex-shrink:0;background:var(--surf);border-radius:16px;padding:18px 18px 16px;width:100%;max-width:360px;border:1px solid var(--border2);box-shadow:0 24px 64px rgba(0,0,0,.6);}
 .md-hd{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;}
 .md-title{font-weight:800;font-size:16px;color:var(--text);}
 .md-x{background:var(--surf3);border:none;border-radius:50%;width:30px;height:30px;font-size:16px;cursor:pointer;color:var(--text2);display:flex;align-items:center;justify-content:center;}
@@ -308,6 +309,7 @@ textarea.fi{resize:none;min-height:60px;}
 .guest-status.returning{background:rgba(42,154,90,.12);color:var(--green);}
 .guest-suggest{display:none;flex-direction:column;background:var(--surf2);border:1px solid var(--border2);border-radius:10px;overflow:hidden;margin:-2px 0 8px;}
 .guest-suggest.show{display:flex;}
+.guest-suggest-list{max-height:200px;overflow-y:auto;-webkit-overflow-scrolling:touch;}
 .guest-suggest-hd{font-size:11px;font-weight:700;color:var(--text3);padding:6px 11px 4px;}
 .guest-suggest-item{display:flex;align-items:center;gap:8px;width:100%;padding:9px 11px;border:none;border-top:1px solid var(--border);background:none;font-family:inherit;text-align:left;cursor:pointer;color:var(--text);}
 .guest-suggest-item:active{background:var(--surf3);}
@@ -1065,7 +1067,7 @@ body.light .schrv-tag-call { color: #c03060; }
   transition: max-height 0.32s ease, opacity 0.24s ease, margin-top 0.32s ease, margin-bottom 0.32s ease;
 }
 .schcal-inline-panel.open {
-  max-height: 860px;
+  max-height: 4000px;
   opacity: 1;
   margin-top: 6px;
   margin-bottom: 4px;
@@ -1112,9 +1114,118 @@ body.light .schrv-tag-call { color: #c03060; }
   line-height: 1;
 }
 .schcal-inline-list {
-  max-height: 220px;
+  max-height: 60vh;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
+}
+/* ── 당일 예약: 요약 + 목록/시간표 전환 ── */
+.dayview-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+}
+.dayview-sum { font-size: 13px; color: var(--text2); }
+.dayview-sum b { color: var(--text); }
+.dayview-un { color: var(--amber); font-weight: 800; }
+.dayview-sw {
+  display: flex;
+  flex-shrink: 0;
+  background: var(--surf3);
+  border-radius: 8px;
+  padding: 2px;
+}
+.dayview-btn {
+  border: none;
+  background: none;
+  border-radius: 6px;
+  padding: 7px 14px;
+  font-size: 12px;
+  font-weight: 700;
+  font-family: inherit;
+  color: var(--text2);
+  cursor: pointer;
+}
+.dayview-btn.on { background: var(--surf); color: var(--red2); }
+/* ── 당일 예약 시간표 (가로 테이블 × 세로 시간) ── */
+.daygrid-wrap {
+  max-height: 70vh;
+  overflow: auto;
+  -webkit-overflow-scrolling: touch;
+  background: var(--surf);
+}
+/* sticky 머리글의 테두리가 스크롤 때 사라지지 않도록 separate 사용 */
+.daygrid {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.daygrid th, .daygrid td {
+  width: 92px;
+  border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+}
+.daygrid thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: 8px 4px;
+  background: var(--surf2);
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--text2);
+}
+.daygrid thead th.un { color: var(--amber); }
+.daygrid .daygrid-time {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  width: 66px;
+  padding: 8px 4px;
+  background: var(--surf2);
+  text-align: center;
+  vertical-align: top;
+}
+.daygrid thead .daygrid-time { z-index: 3; }
+.daygrid-t { display: block; font-size: 15px; font-weight: 800; color: var(--red2); }
+.daygrid-tsum { display: block; margin-top: 2px; font-size: 10px; font-weight: 600; color: var(--text2); white-space: nowrap; }
+.daygrid td { padding: 3px; vertical-align: top; }
+.daygrid td.un { background: rgba(176,120,24,.06); }
+.daygrid-rv {
+  display: block;
+  width: 100%;
+  padding: 6px 7px;
+  border: 1px solid rgba(26,90,170,.25);
+  border-radius: 7px;
+  background: rgba(26,90,170,.08);
+  color: var(--text);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.daygrid-rv + .daygrid-rv { margin-top: 3px; }
+.daygrid td.un .daygrid-rv { background: rgba(176,120,24,.12); border-color: rgba(176,120,24,.35); }
+.daygrid-rv:active { opacity: .7; }
+.daygrid-rv-top { display: flex; align-items: baseline; justify-content: space-between; gap: 4px; }
+.daygrid-nm {
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.daygrid-g { flex-shrink: 0; font-size: 12px; font-weight: 700; color: var(--text2); }
+.daygrid-rv-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 3px; margin-top: 3px; font-size: 11px; }
+.daygrid-tag {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(42,154,90,.15);
+  color: var(--green);
+  font-size: 11px;
+  font-weight: 700;
 }
 
 /* ── Redesigned 예약 추가 buttons ── */
