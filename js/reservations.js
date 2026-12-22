@@ -49,6 +49,8 @@ function bindGuestSuggest(nameId, phoneId, boxId) {
     var curPh = phoneEl.value.replace(/\D/g,'');
     var list = custList.filter(function(c) {
       var nm = c.name.toLowerCase();
+      // 연락처를 입력 중이면 그 숫자가 들어간 손님만 남김 (새 번호의 동명이인이면 목록이 사라짐)
+      if (curPh && phoneToInputVal(c.phone).replace(/\D/g,'').indexOf(curPh) < 0) return false;
       return nm.indexOf(q) >= 0 || (qd.length >= 3 && c.phone.replace(/\D/g,'').indexOf(qd) >= 0);
     });
     // 이미 고른 손님(이름·번호 모두 일치)만 남으면 목록 숨김
@@ -62,13 +64,13 @@ function bindGuestSuggest(nameId, phoneId, boxId) {
     list = list.slice(0, 6);
     if (!list.length) { hide(); return; }
     box.innerHTML = '<div class="guest-suggest-hd">기존 손님 · 눌러서 불러오기</div>'
-      + list.map(function(c, i) {
+      + '<div class="guest-suggest-list">' + list.map(function(c, i) {
         return '<button type="button" class="guest-suggest-item" data-i="'+i+'">'
           + '<span class="guest-suggest-nm">'+esc(c.name)+'</span>'
           + '<span class="guest-suggest-ph">'+esc(c.phone)+'</span>'
           + '<span class="guest-suggest-meta">'+(c.total ? c.total+'회' + (c.last ? ' · '+fmtDateShort(c.last) : '') : '방문 전')+'</span>'
           + '</button>';
-      }).join('');
+      }).join('') + '</div>';
     box.classList.add('show');
     box.querySelectorAll('.guest-suggest-item').forEach(function(btn) {
       btn.addEventListener('click', function() {
@@ -323,16 +325,8 @@ function openAssignTable(rid) {
 
   var currentDate = floorDate || today();
   var et = S.tables.filter(function(t){ return !isSlaveTbl(t.id); });
-  // 항상 1~6번 → 바1~3번 순서 고정 (배정 상태와 무관하게 이름의 접두어+번호 기준 정렬)
-  function tableSortKey(t){
-    var m = String(t.n).match(/^(\D*)(\d+)/);
-    return m ? [m[1], parseInt(m[2], 10)] : [String(t.n), 0];
-  }
-  et.sort(function(a, b){
-    var ka = tableSortKey(a), kb = tableSortKey(b);
-    if (ka[0] !== kb[0]) return ka[0] < kb[0] ? -1 : 1;
-    return ka[1] - kb[1];
-  });
+  // 항상 1~6번 → 바1~3번 순서 고정 (배정 상태와 무관)
+  et.sort(compareTableName);
 
   // 마스터 테이블의 수용인원 = 마스터 자신 + 병합된 슬레이브 테이블의 합산
   function getEffectiveCap(t) {

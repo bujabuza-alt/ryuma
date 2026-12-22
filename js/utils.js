@@ -6,6 +6,16 @@ function esc(s) {
 }
 function uid()  { return Date.now() + '_' + Math.random().toString(36).slice(2,7); }
 function getRvTableIds(r){ if(r.tableIds&&r.tableIds.length)return r.tableIds; if(r.tableId!=null)return[r.tableId]; return[]; }
+// 테이블 이름순 정렬: 이름의 접두어 + 번호 기준 (1번~6번 → 바1~바3)
+function compareTableName(a, b) {
+  function key(t) {
+    var m = String(t.n).match(/^(\D*)(\d+)/);
+    return m ? [m[1], parseInt(m[2], 10)] : [String(t.n), 0];
+  }
+  var ka = key(a), kb = key(b);
+  if (ka[0] !== kb[0]) return ka[0] < kb[0] ? -1 : 1;
+  return ka[1] - kb[1];
+}
 function pad(n) { return String(n).padStart(2,'0'); }
 function fmtElapsed(ms) {
   var t=Math.floor(ms/1000), h=Math.floor(t/3600), m=Math.floor((t%3600)/60), s=t%60;

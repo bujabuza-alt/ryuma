@@ -1304,6 +1304,75 @@ function rvDateCellHtml(date) {
   return '<span class="'+cls+'"><span class="rvtbl-date-md">'+(+p[1])+'/'+(+p[2])+'</span>'
     + '<span class="rvtbl-date-dow">('+['일','월','화','수','목','금','토'][dow]+')</span></span>';
 }
+// ── 당일 예약 보기 방식: 'list'(목록) | 'grid'(시간표) — 기기별로 기억 ──
+var DAY_VIEW_PREF_KEY = 'ryuma_day_view';
+var dayRvView = (function() {
+  try { return localStorage.getItem(DAY_VIEW_PREF_KEY) === 'grid' ? 'grid' : 'list'; } catch(e) { return 'list'; }
+})();
+function setDayRvView(v) {
+  dayRvView = v;
+  try { localStorage.setItem(DAY_VIEW_PREF_KEY, v); } catch(e) {}
+  renderSchedView();
+}
+function sumGuests(rvs) {
+  return rvs.reduce(function(n, r){ return n + (+r.g || 0); }, 0);
+}
+// 예약에 배정된 테이블 중 실제로 있는 것만 (삭제된 테이블에만 배정돼 있으면 미배정으로 취급)
+function getRvTables(r) {
+  var ids = getRvTableIds(r).map(String);
+  return S.tables.filter(function(t){ return ids.indexOf(String(t.id)) >= 0; });
+}
+// 요약(팀·인원·미배정) + 목록/시간표 전환 버튼
+function buildDayBarHTML(rvs) {
+  var un = rvs.filter(function(r){ return !getRvTables(r).length; }).length;
+  function btn(v, label) {
+    return '<button type="button" class="dayview-btn'+(dayRvView===v?' on':'')+'" data-dayview="'+v+'" aria-pressed="'+(dayRvView===v)+'">'+label+'</button>';
+  }
+  return '<div class="dayview-bar"><span class="dayview-sum"><b>'+rvs.length+'팀</b> · <b>'+sumGuests(rvs)+'명</b>'
+    + (un ? ' · <span class="dayview-un">미배정 '+un+'</span>' : '')+'</span>'
+    + '<span class="dayview-sw">'+btn('list','목록')+btn('grid','시간표')+'</span></div>';
+}
+// 시간표: 가로 = 테이블, 세로 = 예약이 있는 시각. 시작 시각만 표시한다(식사 시간 데이터가 없음).
+// rvs는 시간순으로 정렬된 당일 예약
+function buildDayGridHTML(date, rvs) {
+  var custList = getAllCustomers();
+  var cols = S.tables.slice().sort(compareTableName).map(function(t){ return {id:String(t.id), n:t.n}; });
+  var hasUn = rvs.some(function(r){ return !getRvTables(r).length; });
+  if (hasUn) cols.unshift({id:'', n:'미배정', un:true});
+
+  var times = [], byTime = {};
+  rvs.forEach(function(r) {
+    var t = r.time || '';
+    if (!byTime[t]) { byTime[t] = []; times.push(t); }
+    byTime[t].push(r);
+  });
+  times.sort(function(a, b){ return !a ? 1 : !b ? -1 : a < b ? -1 : 1; }); // 시각 없는 예약은 맨 아래
+
+  function card(r) {
+    return '<button type="button" class="daygrid-rv" data-rid="'+esc(String(r.id))+'">'
+      + '<span class="daygrid-rv-top"><span class="daygrid-nm">'+esc(r.nm||'·')+'</span><span class="daygrid-g">'+esc(String(r.g||''))+'명</span></span>'
+      + '<span class="daygrid-rv-sub">'+guestVisitBadgeHtml(matchGuestByRecord(custList, r), r.date)
+      + (r.tags||[]).map(function(tg){ return '<span class="daygrid-tag">'+esc(tg)+'</span>'; }).join('')
+      + (r.memo ? '<span title="'+esc(r.memo)+'">📝</span>' : '')
+      + '</span></button>';
+  }
+  return '<div class="daygrid-wrap"><table class="daygrid"><thead><tr><th class="daygrid-time">시간</th>'
+    + cols.map(function(c){ return '<th'+(c.un?' class="un"':'')+'>'+esc(c.n)+'</th>'; }).join('')
+    + '</tr></thead><tbody>'
+    + times.map(function(t) {
+      var row = byTime[t];
+      return '<tr><th class="daygrid-time"><span class="daygrid-t">'+esc(t||'–')+'</span>'
+        + '<span class="daygrid-tsum">'+row.length+'팀 '+sumGuests(row)+'명</span></th>'
+        + cols.map(function(c) {
+          var cell = row.filter(function(r) {
+            var tbls = getRvTables(r);
+            return c.un ? !tbls.length : tbls.some(function(x){ return String(x.id) === c.id; });
+          });
+          return '<td'+(c.un?' class="un"':'')+'>'+cell.map(card).join('')+'</td>';
+        }).join('')+'</tr>';
+    }).join('')
+    + '</tbody></table></div>';
+}
 // ── 스케줄 뷰 렌더 ──
 function buildInlinePanelHTML(date) {
   var rvs = S.ress.filter(function(r) {
@@ -1333,7 +1402,11 @@ function buildInlinePanelHTML(date) {
     + '<textarea class="schcal-daymemo-input" data-date="'+esc(date)+'" placeholder="당일 메모를 입력하세요…">'+esc(dayMemo)+'</textarea>'
     + '</div>'
     + buildMealSelectHTML(date)
-    + '<div class="schcal-inline-list">';
+    + (rvs.length ? buildDayBarHTML(rvs) : '');
+
+  if (rvs.length && dayRvView === 'grid') return html + buildDayGridHTML(date, rvs) + '</div>';
+
+  html += '<div class="schcal-inline-list">';
 
   if (!rvs.length) {
     html += '<div class="schrv-empty">예약이 없습니다</div>';
@@ -1611,7 +1684,19 @@ function renderSchedView() {
     });
   }
 
+  // 같은 날짜를 다시 그릴 때(원격 동기화 등) 목록·시간표의 스크롤 위치 유지
+  var oldScroll = gEl.querySelector('.daygrid-wrap, .schcal-inline-list');
+  var keepScroll = oldScroll && gEl.getAttribute('data-panel-date') === schedSelDate
+    ? {cls:oldScroll.className, top:oldScroll.scrollTop, left:oldScroll.scrollLeft} : null;
+
   gEl.innerHTML = dowsHTML + gridHTML;
+  gEl.setAttribute('data-panel-date', schedSelDate || '');
+
+  var newScroll = gEl.querySelector('.daygrid-wrap, .schcal-inline-list');
+  if (keepScroll && newScroll && newScroll.className === keepScroll.cls) {
+    newScroll.scrollTop = keepScroll.top;
+    newScroll.scrollLeft = keepScroll.left;
+  }
 
   // Animate panel open on first selection (not on re-renders)
   if (schedSelDate && !panelAlreadyOpen) {
@@ -1673,8 +1758,16 @@ function renderSchedView() {
     });
   });
 
+  // 목록 / 시간표 전환
+  gEl.querySelectorAll('[data-dayview]').forEach(function(btn) {
+    btn.addEventListener('click', function(e) {
+      e.stopPropagation();
+      setDayRvView(this.getAttribute('data-dayview'));
+    });
+  });
+
   // 인라인 패널 예약 항목 터치 → 상세 보기
-  gEl.querySelectorAll('.schcal-inline-list .rvtbl-row[data-rid]').forEach(function(el) {
+  gEl.querySelectorAll('.schcal-inline-list .rvtbl-row[data-rid], .daygrid-rv').forEach(function(el) {
     el.addEventListener('click', function(e) {
       e.stopPropagation();
       openRvDetail(this.getAttribute('data-rid'));
