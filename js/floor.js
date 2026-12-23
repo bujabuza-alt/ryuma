@@ -2046,6 +2046,19 @@ function openTransferModal(srcId) {
   });
 }
 
+// 이동·맞교환한 테이블에 표시된 예약(res)의 배정을 새 테이블로 옮긴다.
+// 같은 테이블에 배정된 다른 시간·다른 날짜의 예약은 그대로 둔다.
+function moveResTables(res, fromId, toId) {
+  if (!res) return;
+  S.ress = S.ress.map(function(r) {
+    var ids = getRvTableIds(r);
+    var mine = res.resId ? r.id == res.resId : (r.nm === res.name && r.date === res.date && r.time === res.time);
+    if (!mine || ids.indexOf(fromId) < 0) return r;
+    // 이미 toId도 쓰는 예약이면 두 자리가 서로 바뀐다
+    var next = ids.map(function(id){ return id === fromId ? toId : id === toId ? fromId : id; });
+    return Object.assign({}, r, {tableId: next[0], tableIds: next});
+  });
+}
 function executeTransfer(srcId, dstId) {
   var src = S.tables.filter(function(t){ return t.id === srcId; })[0];
   var dst = S.tables.filter(function(t){ return t.id === dstId; })[0];
@@ -2056,10 +2069,7 @@ function executeTransfer(srcId, dstId) {
     if (t.id === dstId) return Object.assign({}, t, {st:src.st, g:src.g, seatTime:src.seatTime, res:src.res});
     return t;
   });
-  S.ress = S.ress.map(function(r) {
-    if (r.tableId === srcId) return Object.assign({}, r, {tableId: dstId});
-    return r;
-  });
+  moveResTables(src.res, srcId, dstId);
   cardCache[srcId] = '';
   cardCache[dstId] = '';
   closeModal();
@@ -2140,11 +2150,9 @@ function executeSwap(tid1, tid2) {
     if (t.id === tid2) return Object.assign({}, t, snap1);
     return t;
   });
-  S.ress = S.ress.map(function(r) {
-    if (r.tableId === tid1) return Object.assign({}, r, {tableId: tid2});
-    else if (r.tableId === tid2) return Object.assign({}, r, {tableId: tid1});
-    return r;
-  });
+  moveResTables(t1.res, tid1, tid2);
+  // 한 예약이 두 테이블을 함께 쓰는 경우는 위에서 이미 맞바뀜
+  if (!(t1.res && t2.res && t1.res.resId && t1.res.resId == t2.res.resId)) moveResTables(t2.res, tid2, tid1);
   cardCache[tid1] = '';
   cardCache[tid2] = '';
   closeModal();
