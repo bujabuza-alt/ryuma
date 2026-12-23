@@ -21,10 +21,9 @@ function doEnter(store) {
   lastSavedTs = 0;  // 매장 전환 시 반드시 초기화
   clearTimeout(fbReconnectTimer); fbReconnectTimer = null;
   fbRef = fbDb.ref('tableApp/' + store);
-  S = {tables:[],waits:[],ress:[],tags:[],daily:[],customers:[],inventory:[],stockCats:[],stockUnits:[],images:[],imageCats:[],staffActive:[],staffResigned:[],staffLogs:[],staffRecords:[],staffFavTimes:[],staffSchedule:[],dailyMemos:{},weeklyMemos:{},mealOptions:{meal:[],soup:[],side:[]},dailyMeals:{},orderProducts:[],orderItems:[],orderHistory:[],orderInit:false};
+  S = {tables:[],waits:[],ress:[],tags:[],daily:[],customers:[],inventory:[],stockCats:[],stockUnits:[],images:[],imageCats:[],staffActive:[],staffResigned:[],staffLogs:[],staffRecords:[],staffFavTimes:[],staffSchedule:[],dailyMemos:{},weeklyMemos:{},mealOptions:{meal:[],soup:[],side:[]},dailyMeals:{},orderProducts:[],orderItems:[],orderHistory:[],orderInit:false,extHistory:[]};
   cardCache = {};
-  stockTab = '전체'; stockChip = 'all'; stockSearch = ''; stockSort = 'name';
-  stockOrderMode = false; stockSelectedIds = [];
+  resetStockUi();
   orderSub = 'list'; orderBuiltSub = null; orderSearch = ''; orderCollapsed = {};
   imgSearch = '';
   staffTopTab = 'schedule'; staffSubTab = 'logs';
@@ -208,7 +207,7 @@ function logout() {
   serverLoaded = false;
   resetImagesState();
   currentStore = null;
-  S = {tables:[],waits:[],ress:[],tags:[],daily:[],customers:[],inventory:[],stockCats:[],stockUnits:[],images:[],imageCats:[],staffActive:[],staffResigned:[],staffLogs:[],staffRecords:[],staffFavTimes:[],staffSchedule:[],dailyMemos:{},weeklyMemos:{},mealOptions:{meal:[],soup:[],side:[]},dailyMeals:{},orderProducts:[],orderItems:[],orderHistory:[],orderInit:false};
+  S = {tables:[],waits:[],ress:[],tags:[],daily:[],customers:[],inventory:[],stockCats:[],stockUnits:[],images:[],imageCats:[],staffActive:[],staffResigned:[],staffLogs:[],staffRecords:[],staffFavTimes:[],staffSchedule:[],dailyMemos:{},weeklyMemos:{},mealOptions:{meal:[],soup:[],side:[]},dailyMeals:{},orderProducts:[],orderItems:[],orderHistory:[],orderInit:false,extHistory:[]};
   cardCache = {};
   editMode = false;
   staffTopTab = 'schedule'; staffSubTab = 'logs';

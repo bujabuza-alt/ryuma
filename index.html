@@ -64,7 +64,7 @@
   <div id="tb">
     <button class="tab on" id="t1">🏠 홈</button>
     <button class="tab" id="t2">🛒 발주</button>
-    <button class="tab" id="t4">📦 재고</button>
+    <button class="tab" id="t4">📨 외부발주</button>
     <button class="tab" id="t5">🖼 이미지</button>
     <button class="tab" id="t6">📅 스케줄</button>
     <button class="tab" id="t3">👤 손님</button>
@@ -158,33 +158,24 @@
     </div>
     <button id="order-btn-add" class="stock-fab">+ 품목 등록</button>
 
-    <!-- 재고 관리 탭 -->
+    <!-- 외부발주 탭 (술·소모품 등: 남은 수 확인 → 사장님께 요청) -->
     <div id="stock">
-      <!-- ★ 고정 헤더: 항상 화면 상단에 표시 -->
+      <div class="staff-toptabs" id="stock-subtabs">
+        <button class="staff-toptab on" data-sub="check">📦 재고 확인</button>
+        <button class="staff-toptab" data-sub="req">📨 요청 목록</button>
+        <button class="staff-toptab" data-sub="hist">📅 요청 내역</button>
+      </div>
+      <!-- 고정 헤더 (재고 확인에서만 표시) -->
       <div id="stock-top">
         <div id="stock-search-row">
-          <input class="rv-srch" id="stock-srch" type="search" placeholder="상품명 검색…">
-          <button class="bg top-btn" id="stock-btn-order">🛒 발주 담기</button>
-          <button class="bg top-btn" id="stock-btn-sort">↕ 정렬</button>
-          <button class="bg top-btn" id="stock-btn-csv">↓ CSV</button>
+          <input class="rv-srch" id="stock-srch" type="search" placeholder="품목 찾기 (ㅅㅇㄱ)" aria-label="품목 찾기">
+          <button class="bg top-btn" id="stock-btn-bulk">+ 여러 개</button>
+          <button class="bg top-btn" id="stock-btn-more" aria-label="더보기">⋯</button>
         </div>
         <div id="stock-cats"></div>
-        <div id="stock-chips"></div>
       </div>
-      <!-- ★ 독립 스크롤 영역: 헤더와 분리되어 독자적으로 스크롤 -->
-      <div id="stock-scroll">
-        <div id="stock-stats"></div>
-        <div id="stock-list"></div>
-      </div>
-      <!-- ★ 발주 바: 발주 모드일 때 하단에 표시 -->
-      <div id="stock-order-bar" style="display:none">
-        <span id="stock-order-count"></span>
-        <button class="bp" id="stock-order-copy">🛒 발주 목록에 담기</button>
-        <button class="bg" id="stock-order-cancel">취소</button>
-      </div>
+      <div id="stock-scroll"><div id="stock-list"></div></div>
     </div>
-    <!-- ★ FAB: position:fixed, pill 형태 — 텍스트 잘림 없음, z-index:50 -->
-    <button id="stock-btn-add" class="stock-fab">+ 추가</button>
 
     <!-- 이미지 탭 -->
     <div id="images">

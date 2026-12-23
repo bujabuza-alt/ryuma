@@ -1,162 +1,100 @@
-/* ====== 재고 관리 탭 ====== */
-
-/* ────────────────────────────────────────────────────────────
-   레이아웃 구조
-   #stock              → flex column, overflow:hidden (스크롤 안 함)
-   #stock-top          → 고정 헤더 (검색 · 카테고리 · 필터칩)
-   #stock-scroll       → 독립 스크롤 영역 (통계 + 리스트)
-   #stock-order-bar    → 발주 바 (하단 고정, 발주 모드시만 표시)
-   .stock-fab          → position:fixed FAB (pill 형태)
-──────────────────────────────────────────────────────────── */
+/* ====== 외부발주 탭 (재고 확인 · 요청 목록 · 요청 내역) ======
+   #stock        → flex column (자체 스크롤 없음)
+   #stock-top    → 고정 헤더 (찾기 · 카테고리)
+   #stock-scroll → 독립 스크롤 영역
+   요청 목록·내역은 발주 탭의 .od-* 스타일을 그대로 사용 */
 #stock{flex:1;min-width:0;overflow:hidden;display:none;flex-direction:column;}
 #stock.on{display:flex;}
-
-/* ── 고정 헤더 (검색 · 카테고리 · 필터칩) ── */
-#stock-top{
-  flex-shrink:0;
-  background:var(--bg);
-  padding:10px 10px 8px;
-  border-bottom:1px solid var(--border);
-  display:flex;flex-direction:column;gap:6px;
-  /* z-index:10 → 리스트 카드 위에 표시, 모달(999) 아래 */
-  z-index:10;
-}
+#stock-subtabs{max-width:740px;width:100%;margin:0 auto;}
+#stock-top{flex-shrink:0;padding:10px 10px 8px;border-bottom:1px solid var(--border);display:flex;flex-direction:column;gap:8px;max-width:740px;width:100%;margin:0 auto;}
 #stock-search-row{display:flex;align-items:center;gap:6px;}
+#stock-search-row .rv-srch{flex:1 1 0;min-width:0;font-size:16px;}
+#stock-search-row .top-btn{min-height:40px;}
+#stock-btn-more{font-size:18px;line-height:1;}
 
-/* 카테고리 탭 */
-#stock-cats{display:flex;gap:4px;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding-bottom:2px;}
+#stock-cats{display:flex;gap:6px;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;}
 #stock-cats::-webkit-scrollbar{display:none;}
-.scat{
-  border:1px solid var(--border2);background:var(--surf2);color:var(--text2);
-  border-radius:99px;padding:4px 12px;font-size:11px;font-weight:700;
-  cursor:pointer;white-space:nowrap;font-family:inherit;
-  transition:background .1s,color .1s,border-color .1s;
-}
+.scat{border:1px solid var(--border2);background:var(--surf2);color:var(--text2);border-radius:99px;padding:7px 13px;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap;flex-shrink:0;font-family:inherit;}
 .scat.on{border-color:var(--red);background:rgba(196,18,48,.12);color:var(--red2);}
 
-/* 빠른 필터 칩 */
-#stock-chips{display:flex;gap:5px;}
-.schip{border:1px solid var(--border2);background:var(--surf2);color:var(--text2);border-radius:99px;padding:3px 10px;font-size:11px;font-weight:700;cursor:pointer;font-family:inherit;}
-.schip.on{border-color:var(--red);background:rgba(196,18,48,.1);color:var(--red2);}
-.schip.warn-on{border-color:var(--amber);background:rgba(200,146,42,.1);color:var(--amber);}
-.schip.out-on{border-color:var(--red2);background:rgba(232,22,44,.1);color:var(--red2);}
-.schip.unused-on{border-color:var(--text3);background:rgba(120,120,120,.14);color:var(--text2);}
+#stock-scroll{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;padding:0 10px 40px;}
+#stock-list{max-width:720px;margin:0 auto;}
+#stock-list>.od-wrap{padding-top:10px;}
 
-/* ── 독립 스크롤 영역 ──
-   #stock-top 이 고정되므로, 이 영역만 별도 스크롤.
-   overflow-x:hidden → FAB 가로 스크롤바 방지           */
-#stock-scroll{
-  flex:1;
-  overflow-y:auto;overflow-x:hidden;
-  -webkit-overflow-scrolling:touch;
-  padding:10px;
-  display:flex;flex-direction:column;gap:8px;
-}
-#stock-scroll::-webkit-scrollbar{width:4px;}
-#stock-scroll::-webkit-scrollbar-thumb{background:var(--border2);border-radius:99px;}
+/* ── 재고 확인: 카테고리 구역 ── */
+.sk-sec{margin-bottom:12px;}
+.sk-sec-hd{position:sticky;top:0;z-index:5;background:var(--bg);display:flex;align-items:center;gap:7px;padding:8px 2px 6px;}
+.sk-sec-name{font-size:14px;font-weight:800;color:var(--text);}
+.sk-sec-cnt{font-size:12px;font-weight:700;color:var(--text3);}
+.sk-sec-hd .bg{margin-left:auto;min-height:34px;padding:0 13px;}
+.sk-sec-body{background:var(--surf);border:1px solid var(--border);border-radius:12px;overflow:hidden;}
+.sk-add{display:flex;gap:6px;padding:0 0 8px;}
+.sk-add .fi{flex:1;min-width:0;width:auto;font-size:16px;background:var(--surf);}
+.sk-add select.fi{flex:0 1 40%;}
+.sk-add .bp{min-width:54px;flex-shrink:0;}
 
-/* ── 통계 카드 ── */
-#stock-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;}
+/* ── 품목 한 줄 ── */
+.sk-row{display:flex;align-items:center;gap:8px;min-height:56px;padding:7px 10px 7px 0;border-bottom:1px solid var(--border);border-left:4px solid var(--border2);}
+.sk-row:last-child{border-bottom:none;}
+.sk-row.ok{border-left-color:var(--green);}
+.sk-row.low{border-left-color:var(--amber);}
+.sk-row.out{border-left-color:var(--red2);}
+.sk-row.unused{opacity:.6;}
+.sk-main{flex:1;min-width:0;border:none;background:none;text-align:left;font-family:inherit;color:inherit;cursor:pointer;padding:4px 0 4px 10px;}
+.sk-name{display:block;font-size:14px;font-weight:700;color:var(--text);line-height:1.35;word-break:keep-all;overflow-wrap:anywhere;}
+.sk-sub{display:block;font-size:12px;color:var(--text3);margin-top:2px;}
+.sk-sub b{color:var(--red2);font-weight:700;}
+.sk-sub b.wait{color:var(--blue);}
+.sk-num{display:flex;align-items:center;gap:3px;flex-shrink:0;}
+.sk-num button{width:36px;height:36px;border-radius:50%;border:1px solid var(--border2);background:var(--surf2);color:var(--text2);font-size:18px;font-weight:700;cursor:pointer;font-family:inherit;padding:0;touch-action:manipulation;}
+.sk-num button:active{background:var(--surf3);}
+.sk-num input{width:44px;height:36px;text-align:center;border:1px solid transparent;border-radius:8px;outline:none;background:transparent;font-size:17px;font-weight:800;color:var(--text);font-family:inherit;padding:0;}
+.sk-num input::placeholder{color:var(--text3);}
+.sk-num input:focus{border-color:var(--red);background:var(--surf);}
+.sk-unit{font-size:12px;color:var(--text2);min-width:16px;}
+.sk-lv{display:flex;flex-shrink:0;border:1px solid var(--border2);border-radius:9px;overflow:hidden;}
+.sk-lv button{border:none;border-left:1px solid var(--border);background:var(--surf);color:var(--text2);font-size:13px;font-weight:700;min-height:38px;padding:0 10px;cursor:pointer;font-family:inherit;touch-action:manipulation;}
+.sk-lv button:first-child{border-left:none;}
+.sk-lv button.on{color:#fff;}
+.sk-lv button.on.ok{background:var(--green);}
+.sk-lv button.on.low{background:var(--amber);}
+.sk-lv button.on.out{background:var(--red2);}
+.sk-empty{padding:28px 16px;text-align:center;color:var(--text2);font-size:13px;}
 
-/* ── 카테고리 섹션 (grouped 모드, 접기/펼치기) ──
-   scroll-margin-top: 스크롤 타깃으로 사용할 때 오프셋 보정  */
-.sk-list-tools{display:flex;justify-content:space-between;align-items:center;gap:8px;}
-.sk-list-tools .bg{font-size:11px;padding:4px 10px;}
-.sk-view-seg{display:flex;background:var(--surf2);border:1px solid var(--border);border-radius:99px;padding:2px;}
-.sk-view-btn{border:none;background:none;color:var(--text3);font-family:inherit;font-size:11px;font-weight:700;padding:4px 11px;border-radius:99px;cursor:pointer;}
-.sk-view-btn.on{background:var(--surf);color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,.12);}
-.sk-sec{display:flex;flex-direction:column;gap:4px;}
-.sk-section-hd{
-  width:100%;display:flex;align-items:center;gap:7px;
-  padding:10px 12px;border-radius:10px;
-  background:var(--surf);border:1px solid var(--border);
-  color:var(--text);font-family:inherit;font-size:13px;font-weight:800;text-align:left;
-  cursor:pointer;scroll-margin-top:4px;
-}
-.sk-section-hd:active{opacity:.85;}
-.sk-sec.open .sk-section-hd{border-color:var(--border2);background:var(--surf2);}
-.sk-sec-arrow{font-size:9px;color:var(--text3);width:10px;}
-.sk-sec-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-.sk-sec-cnt{font-size:11px;font-weight:700;color:var(--text3);}
-.sk-sec-badge{font-size:10px;font-weight:800;border-radius:99px;padding:1px 7px;}
-.sk-sec-badge.warn{color:var(--amber);background:rgba(200,146,42,.12);}
-.sk-sec-badge.out{color:var(--red2);background:rgba(196,18,48,.12);}
+/* ── 요청 목록 ── */
+.sk-req-hd{font-size:13px;font-weight:800;color:var(--text2);padding:6px 2px 0;}
+.sk-line{display:flex;align-items:center;gap:8px;background:var(--surf);border:1px solid var(--border);border-radius:12px;padding:8px 8px 8px 12px;}
+.sk-line-main{flex:1;min-width:0;}
+.sk-line .od-del{order:0;}
+.sk-line .od-qty{order:0;margin-left:0;}
+.sk-line .bg,.sk-line .bp{min-height:36px;flex-shrink:0;}
+.sk-back{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12px;color:var(--text3);}
 
-/* ── 상품 리스트 (한 줄 행) ── */
-/* padding-bottom: 하단 FAB(+ 추가)이 마지막 행의 −/+ 버튼을 가리지 않도록 여백 확보 */
-#stock-list{display:flex;flex-direction:column;gap:6px;padding-bottom:72px;}
-.sk-sec-body{background:var(--surf);border:1px solid var(--border);border-radius:10px;overflow:hidden;}
-.sk-card{padding:6px 8px 6px 0;display:flex;align-items:center;gap:8px;cursor:pointer;position:relative;overflow:hidden;transition:opacity .12s;border-bottom:1px solid var(--border);min-height:44px;}
-.sk-card:last-child{border-bottom:none;}
-.sk-card:active{opacity:.85;}
-.sk-card.sk-unused{opacity:.55;}
-.sk-unused-badge{background:rgba(120,120,120,.16);color:var(--text3);border-radius:99px;padding:1px 7px;font-weight:700;}
-.sk-bar{width:4px;flex-shrink:0;align-self:stretch;margin:-6px 0;}
-.sk-bar.ok{background:var(--green);}
-.sk-bar.warn{background:var(--amber);}
-.sk-bar.out{background:var(--red2);}
-.sk-body{flex:1;min-width:0;padding-left:4px;}
-.sk-name{font-weight:700;font-size:13px;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-.sk-sub{font-size:10px;color:var(--text3);margin-top:1px;display:flex;align-items:center;gap:5px;}
-.sk-cat{background:var(--surf2);border-radius:99px;padding:1px 7px;font-size:10px;color:var(--text2);font-weight:700;}
-.sk-qty{font-size:15px;font-weight:800;line-height:1;flex-shrink:0;min-width:40px;text-align:right;}
-.sk-qty.ok{color:var(--green);}
-.sk-qty.warn{color:var(--amber);}
-.sk-qty.out{color:var(--red2);}
-.sk-unit{font-size:10px;color:var(--text3);font-weight:600;}
-.sk-adj{display:flex;align-items:center;gap:5px;flex-shrink:0;}
-.sk-adj-btn{width:30px;height:30px;border-radius:50%;border:1px solid var(--border2);background:var(--surf2);color:var(--text2);font-size:17px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;font-family:inherit;line-height:1;}
-.sk-adj-btn:active{background:var(--surf3);}
-.sk-sel{position:absolute;inset:0;border:2px solid var(--red);background:rgba(196,18,48,.06);display:none;align-items:center;justify-content:flex-end;padding-right:13px;}
-.sk-sel.show{display:flex;}
-.sk-sel-chk{width:22px;height:22px;border-radius:50%;border:2px solid var(--red);background:rgba(196,18,48,.15);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:900;color:var(--red2);}
-
-/* ── 박스 보기 (2열 사각형 타일) — 행과 같은 HTML을 CSS만으로 재배치 ── */
-#stock-list.view-box .sk-sec-body{background:none;border:none;border-radius:0;overflow:visible;display:grid;grid-template-columns:1fr 1fr;gap:6px;}
-#stock-list.view-box .sk-card{
-  display:grid;grid-template-columns:1fr auto;grid-template-areas:"body body" "qty adj";
-  align-items:end;row-gap:8px;column-gap:4px;
-  background:var(--surf);border:1px solid var(--border);border-radius:10px;
-  padding:9px 8px 8px 12px;min-height:96px;
-}
-#stock-list.view-box .sk-card:last-child{border-bottom:1px solid var(--border);}
-#stock-list.view-box .sk-bar{position:absolute;left:0;top:0;bottom:0;margin:0;}
-#stock-list.view-box .sk-body{grid-area:body;align-self:start;padding-left:0;}
-#stock-list.view-box .sk-name{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.3;}
-#stock-list.view-box .sk-sub{flex-wrap:wrap;margin-top:3px;}
-#stock-list.view-box .sk-qty{grid-area:qty;text-align:left;min-width:0;font-size:18px;}
-#stock-list.view-box .sk-adj{grid-area:adj;gap:4px;}
-#stock-list.view-box .sk-adj-btn{width:28px;height:28px;font-size:16px;}
-#stock-list.view-box .sk-sel{border-radius:10px;align-items:flex-end;justify-content:center;padding:0 0 11px;}
-
-/* ── 발주 바 ──
-   flex-shrink:0 → #stock 컬럼의 자연스러운 하단 배치
-   (position:sticky 불필요 — #stock-scroll 바깥에 있음) */
-#stock-order-bar{flex-shrink:0;background:var(--surf);border-top:1px solid var(--border2);padding:10px 13px;display:flex;align-items:center;gap:8px;}
-#stock-order-count{flex:1;font-size:12px;font-weight:700;color:var(--text2);}
-
-/* 빈 상태 */
-.sk-empty{padding:32px 16px;text-align:center;color:var(--text3);font-size:12px;}
-
-/* 수량 조절 드롭다운 */
-.sk-qty-sel{background:var(--surf2);border:1px solid var(--border2);border-radius:7px;color:var(--text);font-size:12px;font-weight:700;padding:4px 6px;cursor:pointer;font-family:inherit;outline:none;}
-
-/* 재고 상세/추가/편집 모달 */
-.sk-hist-wrap{background:var(--surf2);border:1px solid var(--border);border-radius:10px;overflow:hidden;max-height:200px;overflow-y:auto;}
-.sk-hist-hd{padding:7px 11px;font-size:10px;font-weight:800;color:var(--text3);letter-spacing:.06em;border-bottom:1px solid var(--border);background:var(--bg);display:flex;align-items:center;gap:6px;}
-.sk-hist-tab{font-size:10px;font-weight:700;color:var(--text3);cursor:pointer;padding:2px 7px;border-radius:99px;border:1px solid transparent;}
-.sk-hist-tab.on{border-color:var(--border2);color:var(--text2);background:var(--surf);}
-.sk-hist-row{display:flex;align-items:center;justify-content:space-between;padding:6px 11px;border-bottom:1px solid var(--border);font-size:11px;}
+/* ── 모달 ── */
+.sk-prev{font-size:13px;color:var(--text2);line-height:1.6;max-height:150px;overflow-y:auto;background:var(--surf2);border-radius:10px;padding:9px 12px;}
+.sk-prev .dup{color:var(--text3);text-decoration:line-through;}
+.sk-menu{display:flex;flex-direction:column;gap:8px;}
+.sk-menu .ab{flex:none;background:var(--surf3);color:var(--text);}
+.sk-par-list{max-height:46vh;overflow-y:auto;border:1px solid var(--border);border-radius:10px;}
+.sk-par-row{display:flex;align-items:center;gap:8px;padding:6px 10px;border-bottom:1px solid var(--border);font-size:13px;font-weight:600;color:var(--text);}
+.sk-par-row:last-child{border-bottom:none;}
+.sk-par-row span:first-child{flex:1;min-width:0;}
+.sk-par-row .fi{width:64px;text-align:center;font-size:16px;}
+.sk-now{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--surf2);border:1px solid var(--border);border-radius:10px;padding:12px 14px;font-size:12px;color:var(--text2);}
+.sk-now strong{display:block;font-size:24px;color:var(--text);}
+.sk-hist-wrap{background:var(--surf2);border:1px solid var(--border);border-radius:10px;max-height:200px;overflow-y:auto;}
+.sk-hist-row{display:flex;align-items:center;gap:8px;padding:7px 11px;border-bottom:1px solid var(--border);font-size:12px;color:var(--text2);}
 .sk-hist-row:last-child{border-bottom:none;}
-.sk-hist-d{font-size:10px;color:var(--text3);}
-.sk-hist-delta{font-weight:700;padding:1px 6px;border-radius:5px;font-size:11px;}
-.sk-hist-delta.in{color:var(--green);background:rgba(42,154,90,.12);}
-.sk-hist-delta.out{color:var(--red2);background:rgba(196,18,48,.1);}
-.sk-hist-res{color:var(--text2);font-size:10px;}
-.sk-detail-stats{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-bottom:10px;}
-.sk-detail-stat{background:var(--surf2);border:1px solid var(--border);border-radius:9px;padding:8px 6px;text-align:center;}
-.sk-detail-stat-n{font-size:16px;font-weight:800;color:var(--text);}
-.sk-detail-stat-l{font-size:9px;color:var(--text3);margin-top:2px;font-weight:700;}
+.sk-hist-row span:first-child{flex:1;}
+.sk-hist-row b.in{color:var(--green);}
+.sk-hist-row b.out{color:var(--red2);}
+.list-mgr-mode{font-size:12px;font-weight:700;border:1px solid var(--border2);background:var(--surf);color:var(--text2);border-radius:99px;padding:4px 10px;cursor:pointer;font-family:inherit;}
+
+@media (max-width:380px){
+  .sk-lv button{padding:0 8px;}
+  .sk-num input{width:38px;}
+  .sk-num button{width:34px;height:34px;}
+}
 
 /* 목록 관리 모달 */
 .list-mgr-row{display:flex;align-items:center;gap:6px;padding:5px 0;border-bottom:1px solid var(--border);}
@@ -165,14 +103,7 @@
 .list-mgr-del{background:none;border:none;color:var(--text3);font-size:16px;cursor:pointer;padding:2px 6px;}
 .list-mgr-edit{background:none;border:none;color:var(--text3);font-size:13px;cursor:pointer;padding:2px 6px;}
 
-/* ── FAB "+ 추가" ────────────────────────────────────────────
-   ① position:fixed   → viewport 기준 고정, #stock overflow 무관
-   ② pill 형태        → 텍스트 줄바꿈·잘림 원천 차단
-                          (width:auto + padding으로 텍스트 수용)
-   ③ z-index:50       → sticky 헤더(z:10) 위, 모달(z:999) 아래
-   ④ overflow:hidden 없음 → 가로 스크롤바 생성 불가
-      (#stock-scroll 에 overflow-x:hidden 이 이미 있음)
-──────────────────────────────────────────────────────────── */
+/* ── 떠 있는 추가 버튼 (발주 탭 상품 관리에서 사용) ── */
 .stock-fab{
   position:fixed;bottom:24px;right:18px;z-index:50;
   height:52px;min-width:52px;border-radius:99px;padding:0 22px;
@@ -187,6 +118,3 @@
 }
 .stock-fab:active{transform:scale(.94);box-shadow:0 2px 8px rgba(0,0,0,.3);}
 
-/* ── UI 다듬기 ── */
-#stock-search-row{flex-wrap:wrap;}
-.sk-detail-stat-l{font-size:10px;}

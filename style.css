@@ -1530,7 +1530,7 @@ body.light .schrv-tag-call { color: #c03060; }
 /* 상단 탭 6개: 좁은 화면에서는 균등 분할해 가로 스크롤 없이 모두 보이게 */
 @media (max-width:560px){
   #tb{padding:0 2px;gap:0;}
-  #tb .tab{flex:1;min-width:0;padding:10px 0;font-size:11px;white-space:nowrap;text-align:center;letter-spacing:-.02em;}
+  #tb .tab{flex:1 1 auto;min-width:0;padding:10px 0;font-size:11px;white-space:nowrap;text-align:center;letter-spacing:-.02em;}
 }
 
 /* 테이블 배정: 목록의 테이블 칸(누르면 바로 변경) + 배정 창 */
