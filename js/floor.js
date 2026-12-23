@@ -87,9 +87,6 @@ function switchTab(t) {
   var stTip = document.getElementById('st-tip'); if (stTip) stTip.style.display = 'none';
   if (t==='staff') document.getElementById('staff').classList.add('on');
   else document.getElementById('staff').classList.remove('on');
-  // FAB visibility managed here since it lives outside #stock
-  var fab = document.getElementById('stock-btn-add');
-  if (fab) fab.style.display = (t==='stock') ? 'flex' : 'none';
   var ofab = document.getElementById('order-btn-add');
   if (ofab && t!=='order') ofab.style.display = 'none';
   // bedit/btn-view shown only in hall canvas mode; renderAll() handles this for floor tab

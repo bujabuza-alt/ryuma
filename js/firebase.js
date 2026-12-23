@@ -119,7 +119,7 @@ function loadData() {
     S.tags = (d.tags && d.tags.length) ? d.tags : DEFAULT_TAGS.slice();
     if (!S.stockCats.length) S.stockCats = DEFAULT_STOCK_CATS.slice();
     if (!S.stockUnits.length) S.stockUnits = DEFAULT_STOCK_UNITS.slice();
-    if (!S.inventory.length) S.inventory = DEFAULT_INVENTORY.slice();
+    if (!S.inventory.length) S.inventory = JSON.parse(JSON.stringify(DEFAULT_INVENTORY)); // 매장끼리 같은 객체를 공유하지 않도록 복제
     if (!S.images) S.images = [];
     if (!S.imageCats || !S.imageCats.length) S.imageCats = DEFAULT_IMAGE_CATS.slice();
     if (!S.staffActive) S.staffActive = [];
@@ -177,6 +177,7 @@ function exportBackupToFile() {
     orderProducts: S.orderProducts || [],
     orderItems: S.orderItems || [],
     orderHistory: S.orderHistory || [],
+    extHistory: S.extHistory || [],
     confirmItems: getConfirmItemsForBackup()
   };
   var json = JSON.stringify(payload, null, 2);
@@ -303,6 +304,7 @@ function doActualSave() {
       weeklyMemos: S.weeklyMemos || {},
       mealOptions: S.mealOptions || {},
       dailyMeals: S.dailyMeals || {},
+      extHistory: S.extHistory || [],
       _ts: ts
     };
     if (S._staffLogsMigrated) p._staffLogsMigrated = S._staffLogsMigrated;

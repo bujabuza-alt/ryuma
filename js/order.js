@@ -73,6 +73,11 @@ function seedOrderDataIfNeeded() {
 // 서버/로컬 데이터 적용. Firebase는 빈 배열을 저장하지 않으므로(키 자체가 사라짐)
 // orderInit 플래그가 있으면 없는 키는 빈 배열로 간주한다 (다른 기기에서 목록을 비운 경우 등).
 function applyOrderData(d) {
+  // 외부발주 요청 내역: 발주 초기화 여부와 무관. 키가 없으면 빈 내역이지만,
+  // 이 기능이 생기기 전에 만든 백업 파일을 불러올 때는 현재 내역을 지우지 않는다.
+  if (d && (Array.isArray(d.extHistory) || !d._backupType)) {
+    S.extHistory = Array.isArray(d.extHistory) ? d.extHistory.filter(Boolean) : [];
+  }
   if (!d || !d.orderInit) return;
   S.orderInit = true;
   S.orderProducts = Array.isArray(d.orderProducts) ? d.orderProducts.filter(Boolean).map(normalizeOrderProduct) : [];
@@ -556,30 +561,6 @@ function confirmDeleteOrderProduct(id) {
     showToast('🗑 \'' + p.name + '\' 삭제했어요');
     orderChanged();
   });
-}
-
-// ── 재고 탭 → 발주 목록 담기 ──
-function addStockItemsToOrder(ids) {
-  seedOrderDataIfNeeded();
-  ensureOrderState();
-  var added = 0;
-  ids.forEach(function(sid){
-    var item = (S.inventory || []).filter(function(i){ return i.id === sid; })[0];
-    if (!item) return;
-    var nm = (item.n || '').trim();
-    var p = (S.orderProducts || []).filter(function(x){ return x.name.toLowerCase() === nm.toLowerCase(); })[0];
-    if (!p) {
-      p = {id:orderNextId(), name:nm, unit:item.unit || '개', category:item.cat || '기타', priceMin:0, priceMax:0, usageCount:0, orderDates:[]};
-      S.orderProducts.push(p);
-    }
-    if (!isInOrder(p.id)) {
-      S.orderItems.push({productId:p.id, qty:item.min > 0 ? item.min : 1, done:false});
-      added++;
-    }
-  });
-  S.orderInit = true;
-  saveData();
-  return added;
 }
 
 // ── 이벤트 바인딩 (발주) ──
