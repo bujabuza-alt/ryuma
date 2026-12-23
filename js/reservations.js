@@ -128,12 +128,7 @@ function renderReservations(){
   }
 }
 function openAddRv(date){
-  gvRvAdd=2; var df=(typeof date==='string'&&date)?date:(schedSelDate||calSel||today()), avTids=[];
-  var allT=S.tables.filter(function(t){return !isSlaveTbl(t.id);});
-  allT.sort(function(a,b){var av=a.st==='empty'?0:1,bv=b.st==='empty'?0:1;if(av!==bv)return av-bv;return String(a.n).localeCompare(String(b.n),'ko');});
-  var tpH='<div style="display:flex;flex-wrap:wrap;gap:5px" id="avtbl">'
-    +allT.map(function(t){return '<button type="button" class="tag-pill" data-tid="'+t.id+'" data-cap="'+t.c+'">'+esc(t.n)+' ('+t.c+'인)</button>';}).join('')+'</div>'
-    +'<div id="avtbl-info" style="font-size:11px;color:var(--text3);margin-top:4px">미배정</div>';
+  gvRvAdd=2; var df=(typeof date==='string'&&date)?date:(schedSelDate||calSel||today());
   showModal('<div class="md-hd"><span class="md-title">예약 추가</span><button class="md-x" id="mxbtn" aria-label="닫기">×</button></div>'
     +'<div class="mb"><div class="g2">'
     +'<div class="fg"><label class="fl">이름 *</label><input class="fi" id="avn" placeholder="홍길동"></div>'
@@ -143,33 +138,16 @@ function openAddRv(date){
     +'<div class="g2"><div class="fg"><label class="fl">날짜 *</label><input class="fi" id="avd" type="date" value="'+df+'"></div>'
     +'<div class="fg"><label class="fl">시간 *</label><input class="fi" id="avt" type="time" value="18:00"></div></div>'
     +'<div class="fg"><label class="fl">인원</label>'+guestSelectHtml('g-addrv', 2, 50)+'</div>'
-    +'<div class="fg"><label class="fl">테이블</label>'+tpH+'</div>'
     +'<div class="fg"><label class="fl">태그(선택)</label>'+tagHtml('avtags',[])+'</div>'
     +'<div class="fg"><label class="fl">메모</label><textarea class="fi" id="avm" placeholder="알레르기, 특별 요청 등…"></textarea></div>'
     +'<button class="ab" style="background:var(--green);width:100%" id="avsubmit">예약 등록</button></div>');
   bindPh('avp'); bindTag('avtags'); bindGuestStatus('avn','avp','avguest'); bindGuestSuggest('avn','avp','avsuggest');
-  var tp=document.getElementById('avtbl');
-  var info=document.getElementById('avtbl-info');
-  function updateInfo(){
-    if(!avTids.length){info.textContent='미배정';return;}
-    var totalCap=0;
-    var names=avTids.map(function(tid){var t=allT.filter(function(x){return String(x.id)===tid;})[0];if(t)totalCap+=t.c;return t?t.n:'?';});
-    info.textContent=names.join(' + ')+' · 총 '+totalCap+'인 수용';
-  }
-  if(tp) tp.querySelectorAll('[data-tid]').forEach(function(btn){
-    btn.addEventListener('click',function(){var tid=this.getAttribute('data-tid');var idx=avTids.indexOf(tid);if(idx>=0){avTids.splice(idx,1);this.classList.remove('on');}else{avTids.push(tid);this.classList.add('on');}updateInfo();});
-  });
   document.getElementById('avsubmit').addEventListener('click',function(){
     var nm=document.getElementById('avn').value.trim(), d=document.getElementById('avd').value, t=document.getElementById('avt').value;
     if(!nm||!d||!t){alert('이름, 날짜, 시간은 필수입니다');return;}
-    var tableIds=avTids.map(Number), tableId=tableIds[0]||null;
-    var nr={id:uid(),nm:nm,phone:getPh('avp'),date:d,time:t,g:getGuestVal('g-addrv'),memo:document.getElementById('avm').value,tags:getTags('avtags'),st:'confirmed',tableId:tableId,tableIds:tableIds};
+    // 테이블은 예약 등록 후 배정 창(openAssignTable)에서만 정한다
+    var nr={id:uid(),nm:nm,phone:getPh('avp'),date:d,time:t,g:getGuestVal('g-addrv'),memo:document.getElementById('avm').value,tags:getTags('avtags'),st:'confirmed',tableId:null,tableIds:[]};
     S.ress.push(nr);
-    if(tableIds.length){
-      var ro={name:nm,g:getGuestVal('g-addrv'),time:t,date:d,phone:nr.phone,memo:nr.memo,tags:nr.tags,resId:nr.id};
-      S.tables=S.tables.map(function(tb){return tableIds.indexOf(tb.id)<0?tb:(tb.st==='empty'?Object.assign({},tb,{st:'reserved',res:ro}):tb);});
-      S.tables.forEach(function(tb){cardCache[tb.id]='';});
-    }
     closeModal(); saveData(); renderReservations();
   });
 }
@@ -190,7 +168,7 @@ function openRvDetail(rid){
     +(isCancelled?'<div class="ir"><span class="il">상태</span><span class="iv" style="color:var(--text3)">취소됨</span></div>':'')
     +'</div>'
     +'<button style="width:100%;padding:8px 0;border:none;border-radius:8px;margin-bottom:9px;font-weight:700;font-size:12px;cursor:pointer;font-family:inherit;background:'+(isCancelled?'rgba(42,154,90,.12)':'var(--surf3)')+';color:'+(isCancelled?'#2a9a5a':'var(--text2)')+'" id="btoggle-cancel">'+(isCancelled?'🔄 취소 해제':'✕ 예약 취소')+'</button>'
-    +(!tbls.length?'<button class="ab" style="background:var(--blue);width:100%;margin-bottom:7px" id="bassign">🪑 테이블 배정</button>':'<button class="ab" style="background:var(--surf3);color:var(--text2);width:100%;margin-bottom:7px" id="bunassign">배정 해제</button>')
+    +'<button class="ab" style="background:var(--blue);width:100%;margin-bottom:7px" id="bassign">🪑 테이블 '+(tbls.length?'변경':'배정')+'</button>'
     +(r.phone?'<button class="ab" style="background:var(--surf3);color:var(--text2);width:100%;margin-bottom:7px" id="bcustinfo">👤 고객 정보</button>':'')
     +(r.st==='completed'?'<button class="ab" style="background:var(--green);width:100%;margin-bottom:7px" id="brestore">🔄 완료 취소 (예약 복구)</button>':'')
     +'<div class="abs"><button class="ab" style="background:var(--indigo)" id="bedit2">✏️ 수정</button>'
@@ -204,12 +182,6 @@ function openRvDetail(rid){
   });
   var ba=document.getElementById('bassign');
   if(ba) ba.addEventListener('click',function(){closeModal();openAssignTable(rid);});
-  var bu=document.getElementById('bunassign');
-  if(bu) bu.addEventListener('click',function(){
-    if(tbls.length){var ids=tbls.map(function(t){return t.id;});S.tables=S.tables.map(function(t){return ids.indexOf(t.id)>=0?Object.assign({},t,{st:'empty',res:null}):t;});S.tables.forEach(function(t){cardCache[t.id]='';});}
-    S.ress=S.ress.map(function(x){return x.id==rid?Object.assign({},x,{tableId:null,tableIds:[]}):x;});
-    saveData(); closeModal(); renderReservations();
-  });
   var bci=document.getElementById('bcustinfo');
   if(bci) bci.addEventListener('click',function(){closeModal();openCustInfo(r.phone,r.nm);});
   var brestore=document.getElementById('brestore');
@@ -319,132 +291,147 @@ function openCustInfo(phone, name) {
     closeModal();saveData();
   });
 }
+// ── 테이블 배정·변경·해제 저장 (ids가 비어 있으면 배정 해제) ──
+function applyTableAssign(rid, ids, src) {
+  var r = S.ress.filter(function(x){ return x.id == rid; })[0];
+  if (!r) return;
+  var oldIds = getRvTableIds(r).map(String), newIds = ids.map(String);
+  // 저장 시 원래 숫자 ID 형식 유지 (숫자 파싱 가능한 경우 숫자로 변환)
+  var savedIds = newIds.map(function(s){ var n = +s; return isNaN(n) ? s : n; });
+  S.ress = S.ress.map(function(x){
+    return x.id == rid ? Object.assign({}, x, {tableId: savedIds.length ? savedIds[0] : null, tableIds: savedIds, tableAssignBy: savedIds.length ? src : null}) : x;
+  });
+
+  function resInfo(x) {
+    return {name:x.nm, g:x.g, time:x.time, date:x.date, phone:x.phone, memo:x.memo, tags:x.tags, resId:x.id};
+  }
+  S.tables = S.tables.map(function(t){
+    var id = String(t.id), nt = t;
+    // 이 예약이 표시된 테이블만 비움 (다른 팀 예약·착석 중인 테이블은 그대로)
+    var mine = t.st === 'reserved' && t.res && (t.res.resId ? t.res.resId == rid : oldIds.indexOf(id) >= 0 && t.res.name === r.nm);
+    if (mine && newIds.indexOf(id) < 0) {
+      // 같은 테이블에 오늘 다른 예약이 있으면 그 예약을 표시
+      var next = getAssignedReservationsForTable(t.id, today()).filter(function(x){ return x.st !== 'completed'; })[0];
+      nt = Object.assign({}, t, next ? {st:'reserved', res:resInfo(next)} : {st:'empty', res:null});
+    }
+    // 실제 테이블 상태는 오늘 예약만 반영 (다른 날짜는 getVirtualTablesForDate로 표시)
+    if (newIds.indexOf(id) >= 0 && r.date === today() && r.st !== 'cancelled' && r.st !== 'completed' && r.st !== 'noshow' && t.st === 'empty') {
+      nt = Object.assign({}, t, {st:'reserved', res:resInfo(r)});
+    }
+    return nt;
+  });
+  S.tables.forEach(function(t){ cardCache[t.id] = ''; });
+  saveData();
+  if (currentTab === 'floor') renderAll(); else renderReservations();
+}
+// 배정 창: 테이블을 누르면 바로 배정·변경되고 닫힌다. 여러 개는 '여러 테이블'을 켜고 고른 뒤 저장.
 function openAssignTable(rid) {
   var r = S.ress.filter(function(x){ return x.id == rid; })[0];
   if (!r) return;
 
-  var currentDate = floorDate || today();
-  var et = S.tables.filter(function(t){ return !isSlaveTbl(t.id); });
   // 항상 1~6번 → 바1~3번 순서 고정 (배정 상태와 무관)
-  et.sort(compareTableName);
+  var et = S.tables.filter(function(t){ return !isSlaveTbl(t.id); }).sort(compareTableName);
 
+  function findTbl(id) { return S.tables.filter(function(t){ return String(t.id) === String(id); })[0]; }
   // 마스터 테이블의 수용인원 = 마스터 자신 + 병합된 슬레이브 테이블의 합산
   function getEffectiveCap(t) {
-    var cap = t.c || 0;
-    if (t.mergeIds && t.mergeIds.length) {
-      t.mergeIds.forEach(function(mid) {
-        var slave = S.tables.filter(function(x){ return String(x.id) === String(mid); })[0];
-        if (slave) cap += (slave.c || 0);
-      });
-    }
-    return cap;
+    return (t.mergeIds || []).reduce(function(sum, mid){
+      var slave = findTbl(mid);
+      return sum + (slave ? (slave.c || 0) : 0);
+    }, t.c || 0);
+  }
+  function totalCap(ids) {
+    return ids.reduce(function(sum, id){ var t = findTbl(id); return sum + (t ? getEffectiveCap(t) : 0); }, 0);
+  }
+  function names(ids) {
+    return ids.map(function(id){ var t = findTbl(id); return t ? t.n : '?'; }).join(' + ');
   }
 
-  // selTids는 String 타입으로 통일하여 숫자/문자열 ID 혼재 시 indexOf 오류 방지
-  var selTids = getRvTableIds(r).map(String);
-
+  // ID는 String으로 통일하여 숫자/문자열 혼재 시 비교 오류 방지. 삭제된 테이블은 제외
+  var curTids = getRvTableIds(r).map(String).filter(findTbl);
+  var selTids = curTids.slice();
+  var multi = curTids.length > 1;
   var assignSrc = r.tableAssignBy === 'guest' ? 'guest' : 'store';
 
-  var html = '<div class="md-hd"><span class="md-title">' + esc(r.nm) + ' — 테이블 배정</span><button class="md-x" id="mxbtn" aria-label="닫기">×</button></div>';
+  function save(ids) {
+    var cap = totalCap(ids);
+    if (ids.length && cap < r.g && !confirm(r.g + '명 예약이지만 선택 테이블 총 수용인원은 ' + cap + '명입니다.\n계속 배정하시겠습니까?')) return;
+    closeModal();
+    applyTableAssign(rid, ids, assignSrc);
+    showToast(!ids.length ? r.nm + ' 배정 해제'
+      : r.nm + ' ' + (curTids.length ? names(curTids) + ' → ' : '') + names(ids) + (curTids.length ? '' : ' 배정'));
+  }
+
+  var html = '<div class="md-hd"><span class="md-title">' + esc(r.nm) + ' — 테이블 ' + (curTids.length ? '변경' : '배정') + '</span><button class="md-x" id="mxbtn" aria-label="닫기">×</button></div>';
   if (!et.length) html += '<p style="font-size:13px;color:var(--text3);text-align:center;padding:16px 0">배정 가능한 테이블 없음</p>';
-  else html += '<p style="font-size:13px;color:var(--text2);margin-bottom:6px">테이블을 선택하세요 (복수 선택 가능)</p>'
-    + '<div id="assign-info" style="font-size:11px;color:var(--text3);margin-bottom:8px">미배정</div>'
-    + '<div class="fg" style="margin-bottom:8px"><label class="fl">지정 방식</label>'
-    + '<div class="tag-picker" id="assign-src-picker">'
-    + '<button type="button" class="tag-pill' + (assignSrc === 'store' ? ' on' : '') + '" data-src="store">가게 지정</button>'
-    + '<button type="button" class="tag-pill' + (assignSrc === 'guest' ? ' on' : '') + '" data-src="guest">손님 지정</button>'
-    + '</div></div>'
+  else html += '<div class="assign-now">' + esc(dlabel(r.date)) + ' ' + esc(r.time || '') + ' · ' + esc(String(r.g)) + '명 · <b>' + (curTids.length ? '현재 ' + esc(names(curTids)) : '미배정') + '</b></div>'
+    + '<div class="assign-opts"><div class="tag-picker" id="assign-src-picker">'
+    + '<button type="button" class="tag-pill" data-src="store">가게 지정</button>'
+    + '<button type="button" class="tag-pill" data-src="guest">손님 지정</button>'
+    + '</div><button type="button" class="tag-pill" id="assign-multi">여러 테이블</button></div>'
+    + '<div id="assign-info" class="assign-info"></div>'
     + '<div style="display:flex;flex-direction:column;gap:6px">'
     + et.map(function(t){
-      var assignedCount = S.ress.filter(function(x){
-        return getRvTableIds(x).map(String).indexOf(String(t.id))>=0 && x.date===r.date && x.st!=='cancelled' && x.st!=='noshow' && x.id!=rid;
-      }).length;
-      var effCap = getEffectiveCap(t);
-      var mergeLabel = (t.mergeIds && t.mergeIds.length) ? (' +' + t.mergeIds.length + '테이블') : '';
-      var rightInfo = ({'sq':'정방형','wide':'가로형','bar':'바형'}[t.shape]||t.shape) + ' ' + t.sz.toUpperCase() + mergeLabel + ' · ' + effCap + '인'
-        + (assignedCount > 0 ? (' · ' + assignedCount + '팀') : '');
-      var isSel = selTids.indexOf(String(t.id)) >= 0;
-      return '<button class="tpb' + (isSel ? ' on' : '') + '" data-tid="' + t.id + '"><span>' + esc(t.n) + '</span><span class="tps">' + rightInfo + '</span></button>';
+      // 같은 날 이 테이블에 배정된 다른 예약
+      var others = getAssignedReservationsForTable(t.id, r.date).filter(function(x){ return x.id != rid && x.st !== 'completed'; });
+      return '<button type="button" class="tpb" data-tid="' + esc(String(t.id)) + '"><span class="assign-nm">' + esc(t.n)
+        + (t.mergeIds && t.mergeIds.length ? ' +' + t.mergeIds.length : '') + '</span>'
+        + '<span class="tps assign-meta">' + (others.length ? '<span class="assign-busy">' + others.map(function(x){ return esc((x.time || '') + ' ' + (x.nm || '')); }).join(', ') + '</span>' : '')
+        + '<span>' + getEffectiveCap(t) + '인</span></span></button>';
     }).join('')
     + '</div>'
-    + '<button class="ab" style="background:var(--blue);width:100%;margin-top:10px" id="bassign-ok">배정 완료</button>';
-
+    + '<button class="ab" style="background:var(--blue);width:100%;margin-top:10px" id="bassign-ok">저장</button>'
+    + (curTids.length ? '<button class="ab" style="background:var(--surf3);color:var(--text2);width:100%;margin-top:7px" id="bunassign">배정 해제</button>' : '');
   showModal(html);
+  if (!et.length) return;
 
-  function updateAssignInfo(){
-    var el=document.getElementById('assign-info'); if(!el)return;
-    if(!selTids.length){el.textContent='미배정';return;}
-    var totalCap=0;
-    var names=selTids.map(function(tid){
-      var t=et.filter(function(x){ return String(x.id)===tid; })[0];
-      if(t) totalCap += getEffectiveCap(t);
-      return t ? t.n : '?';
-    });
-    var capColor = (r.g > totalCap) ? 'var(--red2)' : 'var(--text3)';
-    el.innerHTML = '<span>' + names.join(' + ') + ' · 총 ' + totalCap + '인 수용'
-      + (r.g > totalCap ? ' <span style="color:var(--red2);font-weight:700">(예약 ' + r.g + '명 초과 ⚠)</span>' : '') + '</span>';
+  var mdc = document.getElementById('mdc');
+  var info = document.getElementById('assign-info'), okBtn = document.getElementById('bassign-ok'), multiBtn = document.getElementById('assign-multi');
+  var srcBtns = document.querySelectorAll('#assign-src-picker .tag-pill');
+  function paint() {
+    mdc.querySelectorAll('.tpb').forEach(function(b){ b.classList.toggle('on', selTids.indexOf(b.getAttribute('data-tid')) >= 0); });
+    srcBtns.forEach(function(b){ b.classList.toggle('on', b.getAttribute('data-src') === assignSrc); });
+    multiBtn.classList.toggle('on', multi);
+    multiBtn.setAttribute('aria-pressed', multi);
+    okBtn.style.display = multi ? '' : 'none';
+    okBtn.disabled = !selTids.length;
+    okBtn.style.opacity = selTids.length ? '' : '.4';
+    var cap = totalCap(selTids);
+    info.textContent = !multi ? '테이블을 누르면 바로 ' + (curTids.length ? '변경' : '배정') + '됩니다'
+      : !selTids.length ? '테이블을 여러 개 고른 뒤 저장하세요'
+      : names(selTids) + ' · 총 ' + cap + '인 수용' + (r.g > cap ? ' (예약 ' + r.g + '명 초과 ⚠)' : '');
+    info.classList.toggle('over', multi && selTids.length > 0 && r.g > cap);
   }
-  updateAssignInfo();
+  paint();
 
-  document.getElementById('mdc').querySelectorAll('.tpb').forEach(function(btn){
+  mdc.querySelectorAll('.tpb').forEach(function(btn){
     btn.addEventListener('click', function(){
-      // getAttribute 결과는 항상 문자열이므로 그대로 사용 (+ 변환 제거)
       var tid = this.getAttribute('data-tid');
+      if (!multi) {
+        if (curTids.length === 1 && curTids[0] === tid) closeModal(); // 이미 배정된 테이블
+        else save([tid]);
+        return;
+      }
       var idx = selTids.indexOf(tid);
-      if(idx>=0){selTids.splice(idx,1);this.classList.remove('on');}
-      else{selTids.push(tid);this.classList.add('on');}
-      updateAssignInfo();
+      if (idx >= 0) selTids.splice(idx, 1); else selTids.push(tid);
+      paint();
     });
   });
-
-  var srcPicker = document.getElementById('assign-src-picker');
-  if (srcPicker) srcPicker.querySelectorAll('.tag-pill').forEach(function(btn){
+  multiBtn.addEventListener('click', function(){
+    multi = !multi;
+    if (!multi) selTids = curTids.slice(); // 저장하지 않은 선택은 되돌림
+    paint();
+  });
+  srcBtns.forEach(function(btn){
     btn.addEventListener('click', function(){
       assignSrc = this.getAttribute('data-src');
-      srcPicker.querySelectorAll('.tag-pill').forEach(function(b){ b.classList.toggle('on', b===btn); });
+      paint();
+      if (!multi && curTids.length) applyTableAssign(rid, curTids, assignSrc); // 이미 배정된 예약은 지정 방식만 바로 저장
     });
   });
-
-  var bOk = document.getElementById('bassign-ok');
-  if(bOk) bOk.addEventListener('click', function(){
-    // 수용인원 초과 시 확인 다이얼로그
-    if(selTids.length) {
-      var totalCap = selTids.reduce(function(sum, tid){
-        var t = et.filter(function(x){ return String(x.id) === tid; })[0];
-        return sum + (t ? getEffectiveCap(t) : 0);
-      }, 0);
-      if(totalCap < r.g) {
-        if(!confirm(r.g + '명 예약이지만 선택 테이블 총 수용인원은 ' + totalCap + '명입니다.\n계속 배정하시겠습니까?')) return;
-      }
-    }
-
-    // 기존 배정 해제 — String 비교로 ID 타입 혼재 방지
-    var oldTblIds = getRvTableIds(r);
-    if(oldTblIds.length){
-      S.tables = S.tables.map(function(t){
-        return oldTblIds.map(String).indexOf(String(t.id))>=0 && t.st==='reserved'
-          ? Object.assign({},t,{st:'empty',res:null}) : t;
-      });
-    }
-
-    // 저장 시 원래 숫자 ID 형식 유지 (숫자 파싱 가능한 경우 숫자로 변환)
-    var savedIds = selTids.map(function(s){ var n = +s; return isNaN(n) ? s : n; });
-    var tableId = savedIds[0] != null ? savedIds[0] : null;
-    S.ress = S.ress.map(function(x){
-      return x.id==rid ? Object.assign({},x,{tableId:tableId, tableIds:savedIds.slice(), tableAssignBy: savedIds.length ? assignSrc : null}) : x;
-    });
-
-    if(selTids.length && r.date===currentDate){
-      var ro = {name:r.nm, g:r.g, time:r.time, date:r.date, phone:r.phone, memo:r.memo, tags:r.tags, resId:r.id};
-      S.tables = S.tables.map(function(t){
-        if(selTids.indexOf(String(t.id))<0) return t;
-        return t.st==='empty' ? Object.assign({},t,{st:'reserved',res:ro}) : t;
-      });
-    }
-    S.tables.forEach(function(t){ cardCache[t.id]=''; });
-    saveData(); closeModal(); renderReservations();
-    if(currentDate===(floorDate||today())) renderAll();
-  });
+  okBtn.addEventListener('click', function(){ if (selTids.length) save(selTids); });
+  var bu = document.getElementById('bunassign');
+  if (bu) bu.addEventListener('click', function(){ save([]); });
 }
 function openEditRv(rid){
   var r=S.ress.filter(function(x){return x.id==rid;})[0]; if(!r)return;

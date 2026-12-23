@@ -1532,3 +1532,15 @@ body.light .schrv-tag-call { color: #c03060; }
   #tb{padding:0 2px;gap:0;}
   #tb .tab{flex:1;min-width:0;padding:10px 0;font-size:11px;white-space:nowrap;text-align:center;letter-spacing:-.02em;}
 }
+
+/* 테이블 배정: 목록의 테이블 칸(누르면 바로 변경) + 배정 창 */
+.rvtbl-td-tbl[data-assign-rid]{cursor:pointer;justify-content:center;min-height:36px;padding:3px 2px;border:1px solid var(--border2);border-radius:8px;background:var(--surf2);}
+.assign-now{font-size:13px;color:var(--text2);margin-bottom:10px;}
+.assign-now b{color:var(--blue);}
+.assign-opts{display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;}
+.assign-info{font-size:12px;color:var(--text3);margin:9px 0 8px;}
+.assign-info.over{color:var(--red2);font-weight:700;}
+.assign-nm{white-space:nowrap;}
+.assign-meta{display:flex;align-items:center;gap:8px;min-width:0;margin-left:10px;}
+.assign-meta>span:last-child{flex-shrink:0;}
+.assign-busy{color:var(--amber);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}

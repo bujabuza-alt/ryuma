@@ -1189,7 +1189,10 @@ function showReserved(tb, isViewingToday){
     +(r.phone?'<div class="ir"><span class="il">연락처</span><span class="iv"><a href="tel:'+esc(r.phone)+'" style="color:var(--blue);text-decoration:none">'+esc(r.phone)+'</a></span></div>':'')
     +(r.memo?'<div class="ir"><span class="il">메모</span><span class="iv" style="text-align:right;max-width:160px">'+esc(r.memo)+'</span></div>':'')
     +'</div>'+assignedList+'<div class="abs">'
+    +(r.resId?'<button class="ab" style="background:var(--blue)" id="bchgtbl">🪑 테이블 변경</button>':'')
     +'<button class="ab" style="background:var(--red)" id="bcancr">예약 취소</button></div>');
+  var bchg=document.getElementById('bchgtbl');
+  if(bchg) bchg.addEventListener('click',function(){closeModal();openAssignTable(r.resId);});
   document.getElementById('bcancr').addEventListener('click',function(){
     // 오늘이면 실제 테이블 상태도 초기화, 미래/과거 날짜면 예약 데이터만 처리
     if(isViewingToday){
@@ -1217,9 +1220,9 @@ function openResModal(tid){
     var nm=document.getElementById('rn').value.trim(), rd=document.getElementById('rd').value, rt=document.getElementById('rt').value;
     if(!nm||!rt){alert('이름과 시간을 입력하세요');return;}
     var g=getGuestVal('g-res'), phone=getPh('rp'), memo=document.getElementById('rm').value, tags=getTags('rtags');
-    var ro={name:nm,g:g,time:rt,date:rd,phone:phone,memo:memo,tags:tags};
+    var rid=uid(), ro={name:nm,g:g,time:rt,date:rd,phone:phone,memo:memo,tags:tags,resId:rid};
     S.tables=S.tables.map(function(t){return t.id===activeResTableId?Object.assign({},t,{st:'reserved',res:ro}):t;});
-    S.ress.push({id:uid(),nm:nm,phone:phone,date:rd,time:rt,g:g,memo:memo,tags:tags,st:'confirmed',tableId:activeResTableId});
+    S.ress.push({id:rid,nm:nm,phone:phone,date:rd,time:rt,g:g,memo:memo,tags:tags,st:'confirmed',tableId:activeResTableId});
     closeModal(); saveData(); renderAll();
   });
 }
@@ -1293,7 +1296,8 @@ function rvTblCellHtml(r) {
   var srcBadge = (tbls.length && r.tableAssignBy)
     ? '<span class="rvtbl-src rvtbl-src-'+esc(r.tableAssignBy)+'">'+(r.tableAssignBy==='guest'?'손님':'가게')+'</span>'
     : '';
-  return '<span class="rvtbl-td-tbl'+(tbls.length?'':' unassigned')+'"><span class="rvtbl-td-tbl-txt">'+esc(tblLabel)+'</span>'+srcBadge+'</span>';
+  // 누르면 바로 배정 창이 열린다 (renderSchedView에서 연결)
+  return '<span class="rvtbl-td-tbl'+(tbls.length?'':' unassigned')+'" role="button" aria-label="테이블 '+(tbls.length?'변경':'배정')+'" data-assign-rid="'+esc(String(r.id))+'"><span class="rvtbl-td-tbl-txt">'+esc(tblLabel)+'</span>'+srcBadge+'</span>';
 }
 // 예약 현황 표의 "날짜" 칸: 월/일 + 요일 (오늘이면 빨간색으로 강조)
 function rvDateCellHtml(date) {
@@ -1774,6 +1778,14 @@ function renderSchedView() {
     });
   });
 
+  // 테이블 칸 터치 → 상세를 거치지 않고 바로 배정·변경
+  gEl.querySelectorAll('[data-assign-rid]').forEach(function(el) {
+    el.addEventListener('click', function(e) {
+      e.stopPropagation();
+      openAssignTable(this.getAttribute('data-assign-rid'));
+    });
+  });
+
   // 주간 메모 박스 → 편집 모달
   gEl.querySelectorAll('.schcal-week-memo').forEach(function(el) {
     el.addEventListener('click', function(e) {
@@ -2034,6 +2046,19 @@ function openTransferModal(srcId) {
   });
 }
 
+// 이동·맞교환한 테이블에 표시된 예약(res)의 배정을 새 테이블로 옮긴다.
+// 같은 테이블에 배정된 다른 시간·다른 날짜의 예약은 그대로 둔다.
+function moveResTables(res, fromId, toId) {
+  if (!res) return;
+  S.ress = S.ress.map(function(r) {
+    var ids = getRvTableIds(r);
+    var mine = res.resId ? r.id == res.resId : (r.nm === res.name && r.date === res.date && r.time === res.time);
+    if (!mine || ids.indexOf(fromId) < 0) return r;
+    // 이미 toId도 쓰는 예약이면 두 자리가 서로 바뀐다
+    var next = ids.map(function(id){ return id === fromId ? toId : id === toId ? fromId : id; });
+    return Object.assign({}, r, {tableId: next[0], tableIds: next});
+  });
+}
 function executeTransfer(srcId, dstId) {
   var src = S.tables.filter(function(t){ return t.id === srcId; })[0];
   var dst = S.tables.filter(function(t){ return t.id === dstId; })[0];
@@ -2044,10 +2069,7 @@ function executeTransfer(srcId, dstId) {
     if (t.id === dstId) return Object.assign({}, t, {st:src.st, g:src.g, seatTime:src.seatTime, res:src.res});
     return t;
   });
-  S.ress = S.ress.map(function(r) {
-    if (r.tableId === srcId) return Object.assign({}, r, {tableId: dstId});
-    return r;
-  });
+  moveResTables(src.res, srcId, dstId);
   cardCache[srcId] = '';
   cardCache[dstId] = '';
   closeModal();
@@ -2128,11 +2150,9 @@ function executeSwap(tid1, tid2) {
     if (t.id === tid2) return Object.assign({}, t, snap1);
     return t;
   });
-  S.ress = S.ress.map(function(r) {
-    if (r.tableId === tid1) return Object.assign({}, r, {tableId: tid2});
-    else if (r.tableId === tid2) return Object.assign({}, r, {tableId: tid1});
-    return r;
-  });
+  moveResTables(t1.res, tid1, tid2);
+  // 한 예약이 두 테이블을 함께 쓰는 경우는 위에서 이미 맞바뀜
+  if (!(t1.res && t2.res && t1.res.resId && t1.res.resId == t2.res.resId)) moveResTables(t2.res, tid2, tid1);
   cardCache[tid1] = '';
   cardCache[tid2] = '';
   closeModal();
