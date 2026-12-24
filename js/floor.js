@@ -1334,12 +1334,13 @@ function buildDayBarHTML(rvs) {
     + '<span class="dayview-sw">'+btn('list','목록')+btn('grid','시간표')+'</span></div>';
 }
 // 시간표: 가로 = 테이블, 세로 = 예약이 있는 시각. 시작 시각만 표시한다(식사 시간 데이터가 없음).
+// 여러 테이블에 배정된 팀은 첫 테이블~끝 테이블을 잇는 하나의 사각형으로 그린다.
+// 사이에 낀 배정되지 않은 테이블은 빗금으로 표시하고, 같은 시각에 칸이 겹치는 팀은 아래 줄로 내린다.
 // rvs는 시간순으로 정렬된 당일 예약
 function buildDayGridHTML(date, rvs) {
   var custList = getAllCustomers();
   var cols = S.tables.slice().sort(compareTableName).map(function(t){ return {id:String(t.id), n:t.n}; });
   var hasUn = rvs.some(function(r){ return !getRvTables(r).length; });
-  if (hasUn) cols.unshift({id:'', n:'미배정', un:true});
 
   var times = [], byTime = {};
   rvs.forEach(function(r) {
@@ -1349,28 +1350,51 @@ function buildDayGridHTML(date, rvs) {
   });
   times.sort(function(a, b){ return !a ? 1 : !b ? -1 : a < b ? -1 : 1; }); // 시각 없는 예약은 맨 아래
 
-  function card(r) {
-    return '<button type="button" class="daygrid-rv" data-rid="'+esc(String(r.id))+'">'
+  // idxs: 배정된 테이블의 열 번호(오름차순). 미배정이면 빈 배열
+  function card(r, idxs) {
+    var first = idxs[0], span = idxs.length ? idxs[idxs.length-1] - first + 1 : 1;
+    var gaps = '', run = 1; // run: 첫 테이블부터 끊김 없이 이어진 칸 수 (글자는 이 안에만 쓴다)
+    while (run < idxs.length && idxs[run] === first + run) run++;
+    for (var i = 0; i < span && idxs.length; i++) {
+      if (idxs.indexOf(first + i) < 0) gaps += '<span class="daygrid-gap" style="left:'+(i/span*100)+'%;width:'+(100/span)+'%"></span>';
+    }
+    return '<button type="button" class="daygrid-rv'+(idxs.length > 1 ? ' multi' : '')+'" data-rid="'+esc(String(r.id))+'">'
+      + gaps + '<span class="daygrid-body"'+(gaps ? ' style="width:'+(run/span*100)+'%;padding-right:8px"' : '')+'>'
+      + (idxs.length > 1 ? '<span class="daygrid-tbls">'+idxs.map(function(i){ return esc(cols[i].n); }).join(' + ')+'</span>' : '')
       + '<span class="daygrid-rv-top"><span class="daygrid-nm">'+esc(r.nm||'·')+'</span><span class="daygrid-g">'+esc(String(r.g||''))+'명</span></span>'
       + '<span class="daygrid-rv-sub">'+guestVisitBadgeHtml(matchGuestByRecord(custList, r), r.date)
       + (r.tags||[]).map(function(tg){ return '<span class="daygrid-tag">'+esc(tg)+'</span>'; }).join('')
       + (r.memo ? '<span title="'+esc(r.memo)+'">📝</span>' : '')
-      + '</span></button>';
+      + '</span></span></button>';
   }
   return '<div class="daygrid-wrap"><table class="daygrid"><thead><tr><th class="daygrid-time">시간</th>'
-    + cols.map(function(c){ return '<th'+(c.un?' class="un"':'')+'>'+esc(c.n)+'</th>'; }).join('')
+    + (hasUn ? '<th class="un">미배정</th>' : '')
+    + cols.map(function(c){ return '<th>'+esc(c.n)+'</th>'; }).join('')
     + '</tr></thead><tbody>'
     + times.map(function(t) {
-      var row = byTime[t];
-      return '<tr><th class="daygrid-time"><span class="daygrid-t">'+esc(t||'–')+'</span>'
-        + '<span class="daygrid-tsum">'+row.length+'팀 '+sumGuests(row)+'명</span></th>'
-        + cols.map(function(c) {
-          var cell = row.filter(function(r) {
-            var tbls = getRvTables(r);
-            return c.un ? !tbls.length : tbls.some(function(x){ return String(x.id) === c.id; });
-          });
-          return '<td'+(c.un?' class="un"':'')+'>'+cell.map(card).join('')+'</td>';
-        }).join('')+'</tr>';
+      var row = byTime[t], un = [], lanes = [[]]; // lanes[줄][열] = 그 칸을 차지한 예약
+      row.forEach(function(r) {
+        var ids = getRvTables(r).map(function(x){ return String(x.id); }), idxs = [];
+        cols.forEach(function(c, i){ if (ids.indexOf(c.id) >= 0) idxs.push(i); });
+        if (!idxs.length) { un.push(r); return; }
+        var from = idxs[0], to = idxs[idxs.length-1], item = {r:r, idxs:idxs, span:to-from+1}, n = 0;
+        function busy(lane) { for (var i = from; i <= to; i++) if (lane[i]) return true; return false; }
+        while (lanes[n] && busy(lanes[n])) n++;
+        if (!lanes[n]) lanes[n] = [];
+        for (var i = from; i <= to; i++) lanes[n][i] = item;
+      });
+      var rs = lanes.length > 1 ? ' rowspan="'+lanes.length+'"' : '';
+      return lanes.map(function(lane, n) {
+        var tds = '';
+        for (var i = 0; i < cols.length; i += lane[i] ? lane[i].span : 1) {
+          tds += lane[i] ? '<td'+(lane[i].span > 1 ? ' colspan="'+lane[i].span+'"' : '')+'>'+card(lane[i].r, lane[i].idxs)+'</td>' : '<td></td>';
+        }
+        return '<tr'+(n < lanes.length-1 ? ' class="daygrid-more"' : '')+'>'
+          + (n ? '' : '<th class="daygrid-time"'+rs+'><span class="daygrid-t">'+esc(t||'–')+'</span>'
+            + '<span class="daygrid-tsum">'+row.length+'팀 '+sumGuests(row)+'명</span></th>'
+            + (hasUn ? '<td class="un"'+rs+'>'+un.map(function(r){ return card(r, []); }).join('')+'</td>' : ''))
+          + tds + '</tr>';
+      }).join('');
     }).join('')
     + '</tbody></table></div>';
 }

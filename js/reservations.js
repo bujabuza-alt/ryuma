@@ -389,7 +389,13 @@ function openAssignTable(rid) {
   var info = document.getElementById('assign-info'), okBtn = document.getElementById('bassign-ok'), multiBtn = document.getElementById('assign-multi');
   var srcBtns = document.querySelectorAll('#assign-src-picker .tag-pill');
   function paint() {
-    mdc.querySelectorAll('.tpb').forEach(function(b){ b.classList.toggle('on', selTids.indexOf(b.getAttribute('data-tid')) >= 0); });
+    var tblBtns = [].slice.call(mdc.querySelectorAll('.tpb'));
+    function isOn(b) { return !!b && selTids.indexOf(b.getAttribute('data-tid')) >= 0; }
+    tblBtns.forEach(function(b, i){
+      b.classList.toggle('on', isOn(b));
+      b.classList.toggle('join-up', isOn(b) && isOn(tblBtns[i-1]));
+      b.classList.toggle('join-down', isOn(b) && isOn(tblBtns[i+1]));
+    });
     srcBtns.forEach(function(b){ b.classList.toggle('on', b.getAttribute('data-src') === assignSrc); });
     multiBtn.classList.toggle('on', multi);
     multiBtn.setAttribute('aria-pressed', multi);
