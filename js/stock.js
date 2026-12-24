@@ -64,12 +64,13 @@ var stockTab       = '전체';
 var stockSearch    = '';
 var stockAddCat    = null;     // 이름 입력칸이 열려 있는 카테고리
 var stockPickCat   = '';       // 검색 결과 아래 '추가'에서 고른 카테고리
+var stockSel       = null;     // 선택 모드: {품목 id: true}, 꺼져 있으면 null
 var stockComposing = false;    // 목록 안 입력칸에서 한글 조합 중
 var stockRenderPending = false;
 
 // 매장 전환 시 화면 상태 초기화
 function resetStockUi() {
-  stockSub = 'check'; stockTab = '전체'; stockSearch = ''; stockAddCat = null; stockPickCat = '';
+  stockSub = 'check'; stockTab = '전체'; stockSearch = ''; stockAddCat = null; stockPickCat = ''; stockSel = null;
   stockComposing = false; stockRenderPending = false;
   document.getElementById('stock-srch').value = '';
   document.getElementById('stock-list').innerHTML = '';
@@ -125,6 +126,7 @@ function stockReqQty(item) {
   if (item.unused || item.sent) return 0;
   return item.rq != null ? item.rq : stockNeed(item);
 }
+function stockSelItems() { return (S.inventory || []).filter(function(i){ return stockSel && stockSel[i.id]; }); }
 function stockUnitOf(item) { return item.unit || '개'; }
 function stockSortName(a, b) { return (a.n || '').localeCompare(b.n || '', 'ko'); }
 function stockByCat(items) { // [{cat, items}] — 카테고리 순서, 그 안에서는 이름순
@@ -262,6 +264,9 @@ function renderStock() {
   if (stockTab !== '전체' && stockCatList().indexOf(stockTab) < 0) stockTab = '전체';
   renderStockSubtabs();
   document.getElementById('stock-top').style.display = stockSub === 'check' ? '' : 'none';
+  document.getElementById('stock-btn-bulk').style.display = stockSel ? 'none' : '';
+  document.getElementById('stock-btn-more').style.display = stockSel ? 'none' : '';
+  document.getElementById('stock-btn-sel').textContent = stockSel ? '취소' : '선택';
   renderStockCats();
   renderStockBody();
 }
@@ -289,14 +294,13 @@ function renderStockBody() {
   stockRenderPending = false;
   var drafts = {};
   el.querySelectorAll('[data-keep]').forEach(function(inp){
-    var focused = inp === document.activeElement;
-    if (!focused && inp.getAttribute('data-keep') !== 'add') return;
-    drafts[inp.getAttribute('data-keep')] = {v:inp.value, f:focused, s:inp.selectionStart, e:inp.selectionEnd};
+    drafts[inp.getAttribute('data-keep')] = {v:inp.value, f:inp === document.activeElement, s:inp.selectionStart, e:inp.selectionEnd};
   });
   var html = stockSub === 'check' ? stockCheckHtml() : stockSub === 'req' ? stockReqHtml() : stockHistHtml();
   var scroll = document.getElementById('stock-scroll'), top = scroll.scrollTop;
   el.innerHTML = html;
   scroll.scrollTop = top;
+  renderStockSelBar();
   el.querySelectorAll('[data-keep]').forEach(function(inp){
     var d = drafts[inp.getAttribute('data-keep')];
     if (!d) return;
@@ -305,7 +309,39 @@ function renderStockBody() {
   });
 }
 
+// 선택 모드 하단 바
+function renderStockSelBar() {
+  var bar = document.getElementById('stock-selbar'), on = !!stockSel && stockSub === 'check';
+  bar.style.display = on ? '' : 'none';
+  if (!on) return;
+  var n = stockSelItems().length, vis = stockVisible(), all = stockAllSel(vis);
+  bar.innerHTML = '<button class="bg" id="sk-sel-all"' + (vis.length ? '' : ' disabled') + '>' + (all ? '전체 해제' : '전체 선택') + '</button>'
+    + '<span class="sk-sel-cnt" aria-live="polite">' + n + '개 선택</span>'
+    + '<button class="bp" id="sk-sel-del"' + (n ? '' : ' disabled') + '>🗑 ' + (n ? n + '개 ' : '') + '삭제</button>';
+}
+
 // ── ① 재고 확인 ──
+// 지금 화면에 보이는 품목 (카테고리·검색 적용)
+function stockVisible() {
+  var q = stockNorm(stockSearch);
+  return S.inventory.filter(function(i){
+    if (q) return stockMatch(i.n, q); // 검색 중에는 미사용 품목도 찾아 준다
+    return !i.unused && (stockTab === '전체' || stockCatOf(i) === stockTab);
+  });
+}
+function stockAllSel(items) { return items.length > 0 && items.every(function(i){ return stockSel[i.id]; }); }
+// 보이는 것이 모두 선택돼 있으면 해제, 아니면 모두 선택
+function stockToggleSel(items) {
+  var all = stockAllSel(items);
+  items.forEach(function(i){ if (all) delete stockSel[i.id]; else stockSel[i.id] = true; });
+  renderStockBody();
+}
+function stockSelRowHtml(item) {
+  var on = !!stockSel[item.id];
+  return '<button class="sk-row sk-pick ' + stockStatus(item) + (item.unused ? ' unused' : '') + (on ? ' sel' : '') + '" data-act="sel" data-id="' + esc(item.id) + '" aria-pressed="' + on + '">'
+    + '<span class="sk-chk">' + (on ? '✓' : '') + '</span><span class="sk-pick-main"><span class="sk-name">' + esc(item.n) + '</span>'
+    + '<span class="sk-sub">' + (item.unused ? '미사용 · ' : '') + esc(stockNowText(item)) + '</span></span></button>';
+}
 function stockRowHtml(item) {
   var st = stockStatus(item), unit = esc(stockUnitOf(item)), sub = [];
   if (item.unused) sub.push('미사용');
@@ -317,9 +353,9 @@ function stockRowHtml(item) {
   var ctl;
   if (stockMode(item) === 'num') {
     ctl = '<div class="sk-num">'
-      + '<button data-act="step" data-d="-1" aria-label="1 빼기">−</button>'
-      + '<input class="sk-qty" data-keep="q' + esc(item.id) + '" inputmode="decimal" autocomplete="off" enterkeyhint="next" maxlength="6" placeholder="?" value="' + (st ? item.qty || 0 : '') + '" aria-label="' + esc(item.n) + ' 남은 수">'
-      + '<button data-act="step" data-d="1" aria-label="1 더하기">+</button>'
+      + '<button data-d="-1" aria-label="1 빼기">−</button>'
+      + '<span class="sk-val" aria-live="polite" aria-label="' + esc(item.n) + ' 남은 수">' + (st ? item.qty || 0 : '?') + '</span>'
+      + '<button data-d="1" aria-label="1 더하기">+</button>'
       + '<span class="sk-unit">' + unit + '</span></div>';
   } else {
     ctl = '<div class="sk-lv" role="group" aria-label="' + esc(item.n) + ' 상태">' + ['ok','low','out'].map(function(k){
@@ -332,11 +368,7 @@ function stockRowHtml(item) {
     + ctl + '</div>';
 }
 function stockCheckHtml() {
-  var q = stockNorm(stockSearch);
-  var list = S.inventory.filter(function(i){
-    if (q) return stockMatch(i.n, q); // 검색 중에는 미사용 품목도 찾아 준다
-    return !i.unused && (stockTab === '전체' || stockCatOf(i) === stockTab);
-  });
+  var q = stockNorm(stockSearch), list = stockVisible();
   var groups = stockByCat(list);
   if (!q) { // 비어 있어도 고른 카테고리·입력 중인 카테고리는 보여 준다
     [stockTab, stockAddCat].forEach(function(c){
@@ -347,12 +379,13 @@ function stockCheckHtml() {
     var open = !q && stockAddCat === g.cat;
     return '<section class="sk-sec">'
       + '<div class="sk-sec-hd"><span class="sk-sec-name">' + esc(g.cat) + '</span><span class="sk-sec-cnt">' + g.items.length + '</span>'
-        + (q ? '' : '<button class="bg" data-act="add-open" data-cat="' + esc(g.cat) + '">' + (open ? '닫기' : '+ 추가') + '</button>') + '</div>'
+        + (stockSel ? '<button class="bg" data-act="sel-cat" data-cat="' + esc(g.cat) + '">' + (stockAllSel(g.items) ? '해제' : '모두 선택') + '</button>' : q ? '' : '<button class="bg" data-act="add-open" data-cat="' + esc(g.cat) + '">' + (open ? '닫기' : '+ 추가') + '</button>') + '</div>'
       + (open ? '<div class="sk-add"><input class="fi" data-keep="add" id="sk-add-inp" maxlength="50" autocomplete="off" enterkeyhint="done" placeholder="이름 입력 후 엔터 (계속 추가)" aria-label="' + esc(g.cat) + ' 새 품목 이름"><button class="bp" data-act="add-one">추가</button></div>' : '')
-      + (g.items.length ? '<div class="sk-sec-body">' + g.items.map(stockRowHtml).join('') + '</div>'
+      + (g.items.length ? '<div class="sk-sec-body">' + g.items.map(stockSel ? stockSelRowHtml : stockRowHtml).join('') + '</div>'
         : open ? '' : '<div class="sk-empty">아직 품목이 없어요</div>')
     + '</section>';
   }).join('');
+  if (stockSel) return html || '<div class="sk-empty">선택할 품목이 없어요</div>';
   if (q && !stockFindByName(stockSearch)) {
     var cats = stockCatList();
     var pick = cats.indexOf(stockPickCat) >= 0 ? stockPickCat : cats[0];
@@ -363,8 +396,8 @@ function stockCheckHtml() {
   }
   return html || '<div class="sk-empty">등록된 품목이 없어요.<br>위의 <b>+ 여러 개</b>로 한 번에 넣어 보세요.</div>';
 }
-// 한 줄의 내용만 갱신한다. 요소를 갈아 끼우면 숫자를 적고 바로 +를 누를 때
-// (누르는 도중에 버튼이 바뀌어) 터치가 씹히거나 포커스가 끊기므로 그대로 두고 값만 바꾼다.
+// 한 줄의 내용만 갱신한다. 요소를 갈아 끼우면 연달아 누르거나 길게 누를 때
+// (누르는 도중에 버튼이 바뀌어) 터치가 씹히므로 그대로 두고 값만 바꾼다.
 function refreshStockRow(id) {
   var item = stockItem(id);
   document.querySelectorAll('#stock-list .sk-row').forEach(function(row){
@@ -373,8 +406,8 @@ function refreshStockRow(id) {
     tmp.innerHTML = stockRowHtml(item);
     row.className = tmp.firstChild.className;
     row.querySelector('.sk-main').innerHTML = tmp.querySelector('.sk-main').innerHTML;
-    var inp = row.querySelector('.sk-qty');
-    if (inp) inp.value = tmp.querySelector('.sk-qty').value;
+    var val = row.querySelector('.sk-val');
+    if (val) val.textContent = tmp.querySelector('.sk-val').textContent;
     var fresh = tmp.querySelectorAll('.sk-lv button');
     row.querySelectorAll('.sk-lv button').forEach(function(b, i){
       b.className = fresh[i].className;
@@ -417,9 +450,9 @@ function stockReqHtml() {
     html += '<div class="sk-req-hd">' + esc(g.cat) + '</div>' + g.items.map(function(i){
       return '<div class="sk-line" data-id="' + esc(i.id) + '"><div class="sk-line-main"><span class="sk-name">' + esc(i.n) + '</span>'
         + '<span class="sk-sub">' + esc(stockNowText(i)) + '</span></div>'
-        + '<div class="od-qty"><button class="od-qty-btn" data-act="rq-step" data-d="-1" aria-label="수량 감소">−</button>'
-        + '<input class="od-qty-inp sk-rq" data-keep="r' + esc(i.id) + '" inputmode="decimal" autocomplete="off" maxlength="6" value="' + stockReqQty(i) + '" aria-label="' + esc(i.n) + ' 요청 수량">'
-        + '<button class="od-qty-btn" data-act="rq-step" data-d="1" aria-label="수량 증가">+</button><span class="od-unit">' + esc(stockUnitOf(i)) + '</span></div>'
+        + '<div class="od-qty"><button class="od-qty-btn" data-d="-1" aria-label="수량 감소">−</button>'
+        + '<span class="sk-val" aria-live="polite" aria-label="' + esc(i.n) + ' 요청 수량">' + stockReqQty(i) + '</span>'
+        + '<button class="od-qty-btn" data-d="1" aria-label="수량 증가">+</button><span class="od-unit">' + esc(stockUnitOf(i)) + '</span></div>'
         + '<button class="od-del" data-act="rq-del" aria-label="요청에서 빼기">×</button></div>';
     }).join('');
   });
@@ -509,12 +542,45 @@ function stockModal(title, body) {
 function stockOpts(list, sel) {
   return list.map(function(v){ return '<option value="' + esc(v) + '"' + (v === sel ? ' selected' : '') + '>' + esc(v) + '</option>'; }).join('');
 }
+// −/+ 버튼으로만 바꾸는 숫자. empty: 값이 없을 때 보여 줄 글자
+function stockStepHtml(id, v, label, min, empty) {
+  return '<div class="sk-num sk-step" id="' + esc(id) + '" data-v="' + v + '" data-min="' + (min || 0) + '" role="group" aria-label="' + esc(label) + '">'
+    + '<button type="button" data-d="-1" aria-label="1 빼기">−</button><span class="sk-val" aria-live="polite">' + (v === '' ? empty : v) + '</span>'
+    + '<button type="button" data-d="1" aria-label="1 더하기">+</button></div>';
+}
+function stockStepVal(el) { return stockNum(el.getAttribute('data-v')); } // 값이 없으면 null
+function setStockStep(el, v) {
+  v = Math.max(+el.getAttribute('data-min'), stockNum(v));
+  el.setAttribute('data-v', v);
+  el.querySelector('.sk-val').textContent = v;
+}
+// −/+ 버튼: 한 번 누르면 1씩, 길게 누르면 계속 바뀐다.
+// getStep(버튼)은 한 칸 바꾸는 함수를 돌려준다 (도중에 화면이 다시 그려져도 동작하도록 버튼을 기억하지 않는다)
+function bindStockSteps(root, getStep) {
+  var timer = null, held = false;
+  function stop() { clearTimeout(timer); timer = null; }
+  root.addEventListener('pointerdown', function(e){
+    stop(); held = false;
+    var b = e.target.closest('[data-d]'), run = b && !e.button ? getStep(b) : null;
+    if (!run) return;
+    timer = setTimeout(function tick(){ held = true; run(); timer = setTimeout(tick, 90); }, 450);
+  });
+  ['pointerup', 'pointercancel', 'blur'].forEach(function(ev){ window.addEventListener(ev, stop); });
+  root.addEventListener('click', function(e){
+    var b = e.target.closest('[data-d]'), run = b ? getStep(b) : null;
+    if (!run) return;
+    if (held) { held = false; return; } // 길게 누른 뒤 손을 뗄 때의 클릭
+    run();
+  });
+  root.addEventListener('contextmenu', function(e){ if (e.target.closest('[data-d]')) e.preventDefault(); });
+}
 function stockOn(id, ev, fn) { document.getElementById(id).addEventListener(ev, fn); }
 
 // ── 더보기 ──
 function openStockMenu() {
   var unused = S.inventory.filter(function(i){ return i.unused; }).length;
   stockModal('더보기', '<div class="sk-menu">'
+    + '<button class="ab" onclick="closeModal();setStockSelMode(true)">🗑 품목 선택해서 삭제</button>'
     + '<button class="ab" onclick="openStockPar()">🎯 적정 수량 정하기</button>'
     + '<button class="ab" onclick="openStockListMgr()">🗂 카테고리 · 단위 관리</button>'
     + '<button class="ab" onclick="openStockUnused()">🚫 미사용 품목 ' + unused + '</button>'
@@ -564,25 +630,24 @@ function openStockPar(cat) {
   stockModal('적정 수량 정하기',
     '<div class="od-hint">항상 이만큼 있어야 하는 수량이에요. 모자라면 차이만큼 요청돼요.</div>'
     + '<div class="fg"><div class="fl">카테고리</div><select class="fi" id="sk-p-cat">' + stockOpts(groups.map(function(x){ return x.cat; }), g.cat) + '</select></div>'
-    + '<div style="display:flex;gap:6px"><input class="fi" id="sk-p-all" inputmode="decimal" maxlength="6" placeholder="예: 6" style="flex:1;font-size:16px" aria-label="한번에 채울 수량"><button class="bg" id="sk-p-fill">빈칸 모두 채우기</button></div>'
+    + '<div style="display:flex;gap:10px;align-items:center">' + stockStepHtml('sk-p-all', 1, '한번에 채울 수량', 1) + '<button class="bg" style="flex:1;min-height:38px" id="sk-p-fill">0인 품목 모두 채우기</button></div>'
     + '<div class="sk-par-list">' + g.items.map(function(i){
-      return '<label class="sk-par-row"><span>' + esc(i.n) + '</span><input class="fi" data-id="' + esc(i.id) + '" inputmode="decimal" maxlength="6" value="' + (i.min || '') + '"><span>' + esc(stockUnitOf(i)) + '</span></label>';
+      return '<div class="sk-par-row" data-id="' + esc(i.id) + '"><span>' + esc(i.n) + '</span>' + stockStepHtml('sk-p-' + i.id, i.min || 0, i.n + ' 적정 수량') + '<span class="sk-unit">' + esc(stockUnitOf(i)) + '</span></div>';
     }).join('') + '</div>'
     + '<div class="abs"><button class="ab" style="background:var(--surf3);color:var(--text2);" onclick="closeModal()">닫기</button><button class="ab" style="background:var(--red);flex:2" id="sk-p-ok">저장</button></div>');
-  function inputs() { return Array.prototype.slice.call(document.querySelectorAll('.sk-par-row input')); }
+  function steps() { return Array.prototype.slice.call(document.querySelectorAll('.sk-par-row .sk-step')); }
   function save() {
     var changed = false;
-    inputs().forEach(function(inp){
-      var i = stockItem(inp.getAttribute('data-id')), v = stockNum(inp.value) || 0;
+    steps().forEach(function(el){
+      var i = stockItem(el.closest('[data-id]').getAttribute('data-id')), v = stockStepVal(el) || 0;
       if (i && (i.min || 0) !== v) { i.min = v; i.upd = Date.now(); changed = true; }
     });
     if (changed) { saveData(); renderStock(); }
   }
-  stockOn('sk-p-cat', 'change', function(){ save(); openStockPar(this.value); }); // 옮기기 전에 적은 값 저장
+  stockOn('sk-p-cat', 'change', function(){ save(); openStockPar(this.value); }); // 옮기기 전에 바꾼 값 저장
   stockOn('sk-p-fill', 'click', function(){
-    var v = stockNum(document.getElementById('sk-p-all').value);
-    if (!v) { showToast('채울 수량을 먼저 적어 주세요'); return; }
-    inputs().forEach(function(inp){ if (!inp.value.trim()) inp.value = v; });
+    var v = stockStepVal(document.getElementById('sk-p-all'));
+    steps().forEach(function(el){ if (!stockStepVal(el)) setStockStep(el, v); });
   });
   stockOn('sk-p-ok', 'click', function(){ save(); closeModal(); showToast('✅ 적정 수량을 저장했어요'); });
 }
@@ -620,14 +685,14 @@ function openStockDetail(id) {
       + (item.chk ? '<div>' + esc(stockDay(item.chk)) + '<br>확인</div>' : '') + '</div>'
     + (item.unused ? '' : item.sent
       ? '<div class="od-hint">⏳ ' + item.sent.q + unit + ' 요청하고 기다리는 중</div>'
-      : '<div style="display:flex;gap:6px;align-items:center"><input class="fi" id="sk-d-q" inputmode="decimal" maxlength="6" style="width:70px;text-align:center;font-size:16px" value="' + (rq || stockNeed(item) || 1) + '" aria-label="요청 수량"><span class="sk-unit">' + unit + '</span>'
+      : '<div style="display:flex;gap:6px;align-items:center">' + stockStepHtml('sk-d-q', rq || stockNeed(item) || 1, '요청 수량', 1) + '<span class="sk-unit">' + unit + '</span>'
         + '<button class="bp" style="flex:1;min-height:40px" id="sk-d-req">' + (rq ? '📨 요청 수량 바꾸기' : '📨 요청에 담기') + '</button></div>')
     + '<div class="fl">이력</div><div class="sk-hist-wrap">' + (hist || '<div class="sk-hist-row">기록 없음</div>') + '</div>'
-    + '<div class="abs"><button class="ab" style="background:var(--surf3);color:var(--text2);" onclick="closeModal()">닫기</button><button class="ab" style="background:var(--indigo);" id="sk-d-edit">수정</button></div>');
+    + '<div class="abs"><button class="ab" style="background:var(--surf3);color:var(--text2);" onclick="closeModal()">닫기</button><button class="ab" style="background:var(--surf3);color:var(--red2);" id="sk-d-del">🗑 삭제</button><button class="ab" style="background:var(--indigo);" id="sk-d-edit">수정</button></div>');
+  stockOn('sk-d-del', 'click', function(){ delStockItems([id]); });
   stockOn('sk-d-edit', 'click', function(){ openEditStock(id); });
   if (document.getElementById('sk-d-req')) stockOn('sk-d-req', 'click', function(){
-    var v = stockNum(document.getElementById('sk-d-q').value), i = stockItem(id);
-    if (!v) { showToast('요청 수량을 적어 주세요'); return; }
+    var v = stockStepVal(document.getElementById('sk-d-q')), i = stockItem(id);
     if (i) { i.rq = v; saveData(); }
     closeModal(); renderStock();
     showToast('📨 요청 목록에 담았어요');
@@ -645,8 +710,8 @@ function openEditStock(id) {
     + '<div class="g2"><div class="fg"><div class="fl">카테고리</div><select class="fi" id="sk-cat">' + stockOpts(cats, stockCatOf(item)) + '</select></div>'
       + '<div class="fg"><div class="fl">단위</div><select class="fi" id="sk-unit">' + stockOpts(units, stockUnitOf(item)) + '</select></div></div>'
     + '<div class="fg"><div class="fl">관리 방식</div><select class="fi" id="sk-mode"><option value="num"' + (mode === 'num' ? ' selected' : '') + '>숫자 (남은 개수)</option><option value="state"' + (mode === 'state' ? ' selected' : '') + '>상태 (충분/부족/없음)</option></select></div>'
-    + '<div class="g2" id="sk-num-row"><div class="fg"><div class="fl">남은 수</div><input class="fi" id="sk-qty" inputmode="decimal" maxlength="6" placeholder="미확인" value="' + (checked && mode === 'num' ? item.qty || 0 : '') + '"></div>'
-      + '<div class="fg"><div class="fl">적정 수량</div><input class="fi" id="sk-min" inputmode="decimal" maxlength="6" placeholder="없음" value="' + (item.min || '') + '"></div></div>'
+    + '<div class="g2" id="sk-num-row"><div class="fg"><div class="fl">남은 수</div>' + stockStepHtml('sk-qty', checked && mode === 'num' ? item.qty || 0 : '', '남은 수', 0, '?') + '</div>'
+      + '<div class="fg"><div class="fl">적정 수량 (0 = 없음)</div>' + stockStepHtml('sk-min', item.min || 0, '적정 수량') + '</div></div>'
     + '<div class="fg"><div class="fl">메모</div><input class="fi" id="sk-memo" value="' + esc(item.memo || '') + '" maxlength="80"></div>'
     + '<label style="display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text2);"><input type="checkbox" id="sk-unused" style="width:18px;height:18px;"' + (item.unused ? ' checked' : '') + '>사용 안 함 (목록에서 숨기기)</label>'
     + '<div class="abs"><button class="ab" style="background:var(--surf3);color:var(--red2);" id="sk-e-del">삭제</button><button class="ab" style="background:var(--red);flex:2" id="sk-e-ok">저장</button></div>');
@@ -654,7 +719,7 @@ function openEditStock(id) {
   syncMode();
   stockOn('sk-mode', 'change', syncMode);
   stockOn('sk-e-ok', 'click', function(){ saveStockItem(id); });
-  stockOn('sk-e-del', 'click', function(){ delStockItem(id); });
+  stockOn('sk-e-del', 'click', function(){ delStockItems([id]); });
 }
 function saveStockItem(id) {
   function val(x) { return document.getElementById(x).value.trim(); }
@@ -672,20 +737,28 @@ function saveStockItem(id) {
   item.upd = Date.now();
   setStockMode(item, mode);
   if (mode === 'num') {
-    item.min = stockNum(val('sk-min')) || 0;
-    setStockQty(id, stockNum(val('sk-qty')), '수정');
+    item.min = stockStepVal(document.getElementById('sk-min')) || 0;
+    setStockQty(id, stockStepVal(document.getElementById('sk-qty')), '수정');
   }
   saveData(); closeModal(); renderStock();
   showToast('✅ 수정했어요');
 }
-function delStockItem(id) {
-  var item = stockItem(id);
-  if (!item) return;
-  showConfirm('품목 삭제', '\'' + item.n + '\' 품목을 삭제할까요?', '삭제', function(){
-    S.inventory = S.inventory.filter(function(i){ return i.id !== id; });
+function delStockItems(ids) {
+  var items = ids.map(stockItem).filter(Boolean);
+  if (!items.length) return;
+  var names = items.slice(0, 5).map(function(i){ return i.n; }).join(', ') + (items.length > 5 ? ' 외 ' + (items.length - 5) + '개' : '');
+  showConfirm('품목 삭제', items.length === 1 ? '\'' + names + '\' 품목을 삭제할까요?' : names + '\n\n품목 ' + items.length + '개를 삭제할까요? 되돌릴 수 없어요.', items.length === 1 ? '삭제' : items.length + '개 삭제', function(){
+    // 확인 창이 떠 있는 동안 다른 기기에서 목록이 바뀌었을 수 있으므로 id로 지운다
+    S.inventory = S.inventory.filter(function(i){ return ids.indexOf(i.id) < 0; });
+    stockSel = null;
     saveData(); renderStock();
-    showToast('🗑 삭제했어요');
+    showToast('🗑 ' + (items.length > 1 ? items.length + '개 ' : '') + '삭제했어요');
   });
+}
+function setStockSelMode(on) {
+  stockSel = on ? {} : null;
+  if (on) { stockSub = 'check'; stockAddCat = null; }
+  renderStock();
 }
 
 // ── CSV 내보내기 ──
@@ -781,10 +854,21 @@ function removeStockUnit(idx) {
 // ══════════════════════════════════════════════════════════
 document.getElementById('stock-btn-bulk').addEventListener('click', openStockBulk);
 document.getElementById('stock-btn-more').addEventListener('click', openStockMenu);
+document.getElementById('stock-btn-sel').addEventListener('click', function(){ setStockSelMode(!stockSel); });
+document.getElementById('stock-selbar').addEventListener('click', function(e){
+  if (!stockSel) return;
+  if (e.target.closest('#sk-sel-all')) stockToggleSel(stockVisible());
+  else if (e.target.closest('#sk-sel-del')) delStockItems(stockSelItems().map(function(i){ return i.id; }));
+});
+bindStockSteps(document.getElementById('mdc'), function(b){
+  var el = b.closest('.sk-step');
+  return el && function(){ setStockStep(el, (stockStepVal(el) || 0) + +b.getAttribute('data-d')); };
+});
 document.getElementById('stock-subtabs').addEventListener('click', function(e){
   var b = e.target.closest('.staff-toptab');
   if (!b) return;
   stockSub = b.getAttribute('data-sub');
+  stockSel = null;
   renderStock();
   document.getElementById('stock-scroll').scrollTop = 0;
 });
@@ -815,15 +899,25 @@ document.getElementById('stock-cats').addEventListener('click', function(e){
     inp = document.getElementById('sk-add-inp');
     if (inp) inp.focus({preventScroll:true});
   }
-  function commitQty(inp) {
-    var id = inp.closest('.sk-row').getAttribute('data-id'), v = stockNum(inp.value);
-    if (v != null) setStockQty(id, v);
-    refreshStockRow(id); // 빈칸·잘못된 값이면 원래 값으로 되돌아간다
-  }
-  function setReq(id, v) {
-    var item = stockItem(id);
-    if (item) { item.rq = v; saveData(); }
-    renderStockSubtabs(); renderStockBody();
+  bindStockSteps(list, function(b){
+    var id = b.closest('[data-id]').getAttribute('data-id'), d = +b.getAttribute('data-d');
+    return b.closest('.sk-row') ? function(){
+      var item = stockItem(id);
+      if (!item) return;
+      setStockQty(id, stockNum((stockChecked(item) ? item.qty || 0 : 0) + d));
+      refreshStockRow(id);
+    } : function(){ stepReq(id, d); };
+  });
+  function stepReq(id, d) {
+    var item = stockItem(id), txt = document.getElementById('sk-req-text');
+    if (!item || !stockReqQty(item)) return;
+    item.rq = Math.max(1, stockNum(stockReqQty(item) + d));
+    saveData();
+    // 전체를 다시 그리지 않고 숫자와 문구만 바꾼다
+    list.querySelectorAll('.sk-line').forEach(function(row){
+      if (row.getAttribute('data-id') === id && row.querySelector('.sk-val')) row.querySelector('.sk-val').textContent = item.rq;
+    });
+    if (txt) txt.textContent = stockReqText();
   }
 
   // 추가 버튼을 눌러도 입력칸 포커스(키보드)가 사라지지 않게
@@ -835,46 +929,23 @@ document.getElementById('stock-cats').addEventListener('click', function(e){
     stockComposing = false;
     if (stockRenderPending) setTimeout(renderStock, 0);
   });
-  list.addEventListener('focusin', function(e){ if (e.target.matches('.sk-qty,.sk-rq')) e.target.select(); });
-  list.addEventListener('change', function(e){
-    var t = e.target;
-    if (!t.isConnected) return;
-    if (t.id === 'sk-pick-cat') stockPickCat = t.value;
-    else if (t.classList.contains('sk-qty')) commitQty(t);
-    else if (t.classList.contains('sk-rq')) {
-      var v = stockNum(t.value), id = t.closest('[data-id]').getAttribute('data-id');
-      var item = stockItem(id), txt = document.getElementById('sk-req-text');
-      if (!item) return;
-      if (v > 0) { item.rq = v; saveData(); }
-      t.value = stockReqQty(item);
-      if (txt) txt.textContent = stockReqText(); // 전체를 다시 그리지 않아야 이어서 누른 버튼이 동작한다
-    }
-  });
+  list.addEventListener('change', function(e){ if (e.target.id === 'sk-pick-cat') stockPickCat = e.target.value; });
   list.addEventListener('keydown', function(e){
     if (e.key !== 'Enter' || e.isComposing || e.keyCode === 229) return; // 한글 조합 확정 엔터는 무시
-    var t = e.target;
-    if (t.id === 'sk-add-inp') { e.preventDefault(); addFromInput(); }
-    else if (t.classList.contains('sk-qty')) {
-      e.preventDefault();
-      var idx = Array.prototype.indexOf.call(list.querySelectorAll('.sk-qty'), t);
-      commitQty(t);
-      var next = list.querySelectorAll('.sk-qty')[idx + 1];
-      if (next) { next.focus(); next.scrollIntoView({block:'nearest'}); }
-    }
-    else if (t.classList.contains('sk-rq')) t.blur();
+    if (e.target.id === 'sk-add-inp') { e.preventDefault(); addFromInput(); }
   });
 
   list.addEventListener('click', function(e){
     var b = e.target.closest('[data-act]');
     if (!b) return;
-    // 모바일은 버튼을 눌러도 입력칸 포커스가 남는다 → 적던 숫자를 먼저 반영
-    var ae = document.activeElement;
-    if (ae && list.contains(ae) && ae.matches('.sk-qty,.sk-rq')) ae.blur();
     var act = b.getAttribute('data-act'), holder = b.closest('[data-id]');
     var id = holder ? holder.getAttribute('data-id') : null, item = id ? stockItem(id) : null;
-    var d = +b.getAttribute('data-d');
     if (act === 'detail') openStockDetail(id);
-    else if (act === 'step' && item) { setStockQty(id, stockNum((stockChecked(item) ? item.qty || 0 : 0) + d)); refreshStockRow(id); }
+    else if (act === 'sel' && item && stockSel) stockToggleSel([item]);
+    else if (act === 'sel-cat' && stockSel) {
+      var sc = b.getAttribute('data-cat');
+      stockToggleSel(stockVisible().filter(function(i){ return stockCatOf(i) === sc; }));
+    }
     else if (act === 'lv') { setStockLv(id, b.getAttribute('data-lv')); refreshStockRow(id); }
     else if (act === 'add-open') {
       var c = b.getAttribute('data-cat');
@@ -892,8 +963,7 @@ document.getElementById('stock-cats').addEventListener('click', function(e){
       }
     }
     else if (act === 'go-check') { stockSub = 'check'; renderStock(); }
-    else if (act === 'rq-step' && item) setReq(id, Math.max(1, stockNum(stockReqQty(item) + d)));
-    else if (act === 'rq-del') setReq(id, 0);
+    else if (act === 'rq-del' && item) { item.rq = 0; saveData(); renderStockSubtabs(); renderStockBody(); }
     else if (act === 'rq-back' && item) { delete item.rq; saveData(); renderStock(); }
     else if (act === 'req-copy') copyStockRequest();
     else if (act === 'wait-got') receiveStock(id);
