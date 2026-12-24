@@ -78,6 +78,8 @@ function applyOrderData(d) {
   if (d && (Array.isArray(d.extHistory) || !d._backupType)) {
     S.extHistory = Array.isArray(d.extHistory) ? d.extHistory.filter(Boolean) : [];
   }
+  // 외부발주 품목을 모두 지운 경우: 키가 없다고 예전 목록·기본 품목을 되살리지 않는다
+  if (d && d.stockEmpty && !(d.inventory && d.inventory.length)) S.inventory = [];
   if (!d || !d.orderInit) return;
   S.orderInit = true;
   S.orderProducts = Array.isArray(d.orderProducts) ? d.orderProducts.filter(Boolean).map(normalizeOrderProduct) : [];

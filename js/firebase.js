@@ -119,7 +119,7 @@ function loadData() {
     S.tags = (d.tags && d.tags.length) ? d.tags : DEFAULT_TAGS.slice();
     if (!S.stockCats.length) S.stockCats = DEFAULT_STOCK_CATS.slice();
     if (!S.stockUnits.length) S.stockUnits = DEFAULT_STOCK_UNITS.slice();
-    if (!S.inventory.length) S.inventory = JSON.parse(JSON.stringify(DEFAULT_INVENTORY)); // 매장끼리 같은 객체를 공유하지 않도록 복제
+    if (!S.inventory.length && !d.stockEmpty) S.inventory = JSON.parse(JSON.stringify(DEFAULT_INVENTORY)); // 매장끼리 같은 객체를 공유하지 않도록 복제
     if (!S.images) S.images = [];
     if (!S.imageCats || !S.imageCats.length) S.imageCats = DEFAULT_IMAGE_CATS.slice();
     if (!S.staffActive) S.staffActive = [];
@@ -291,6 +291,7 @@ function doActualSave() {
       daily: S.daily,
       customers: S.customers || [],
       inventory: S.inventory || [],
+      stockEmpty: !(S.inventory || []).length, // 품목을 모두 지운 상태 (Firebase는 빈 배열을 저장하지 않는다)
       stockCats: S.stockCats || [],
       stockUnits: S.stockUnits || [],
       imageCats: S.imageCats || [],

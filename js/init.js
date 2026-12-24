@@ -326,8 +326,9 @@ document.getElementById('schcal-date-close').addEventListener('click', function(
 })();
 // 다크 모드 제거로 인해 테마 버튼 이벤트 바인딩 제거
 document.getElementById('btn-cfg').addEventListener('click', openCfg);
+// 배경을 눌러 닫기는 반드시 click으로만 처리한다. touchend에서 닫으면 창이 먼저 사라져
+// 뒤이어 오는 click이 창 뒤의 버튼을 눌러 버린다.
 document.getElementById('mo').addEventListener('click', function(e){ if(e.target===this) closeModal(); });
-document.getElementById('mo').addEventListener('touchend', function(e){ if(e.target===this) closeModal(); });
 // 두 번째 모달 레이어(#mo2)도 배경 탭으로 닫기 — 각 모달의 닫기(×) 버튼 동작을 그대로 사용
 function closeModal2() {
   var mo2 = document.getElementById('mo2');
