@@ -1207,6 +1207,18 @@ body.light .schrv-tag-call { color: #c03060; }
   cursor: pointer;
 }
 .daygrid-rv + .daygrid-rv { margin-top: 3px; }
+/* 여러 테이블을 쓰는 한 팀: 테이블 칸을 가로질러 하나의 사각형 */
+.daygrid-rv.multi { position: relative; overflow: hidden; border: 2px solid var(--blue); background: rgba(26,90,170,.14); }
+.daygrid-body { display: block; position: relative; }
+.daygrid-tbls { display: block; margin-bottom: 2px; font-size: 11px; font-weight: 800; color: var(--blue); }
+.daygrid-gap {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: repeating-linear-gradient(45deg, var(--surf) 0 5px, var(--border2) 5px 7px);
+}
+/* 같은 시각의 줄 사이는 선을 긋지 않는다 */
+.daygrid tr.daygrid-more td:not(.un) { border-bottom-color: transparent; }
 .daygrid td.un .daygrid-rv { background: rgba(176,120,24,.12); border-color: rgba(176,120,24,.35); }
 .daygrid-rv:active { opacity: .7; }
 .daygrid-rv-top { display: flex; align-items: baseline; justify-content: space-between; gap: 4px; }
@@ -1535,6 +1547,9 @@ body.light .schrv-tag-call { color: #c03060; }
 
 /* 테이블 배정: 목록의 테이블 칸(누르면 바로 변경) + 배정 창 */
 .rvtbl-td-tbl[data-assign-rid]{cursor:pointer;justify-content:center;min-height:36px;padding:3px 2px;border:1px solid var(--border2);border-radius:8px;background:var(--surf2);}
+/* 여러 테이블 선택: 위아래로 붙은 선택은 하나의 사각형으로 잇는다 */
+.tpb.join-up{margin-top:-7px;padding-top:18px;border-top-color:transparent;border-top-left-radius:0;border-top-right-radius:0;}
+.tpb.join-down{border-bottom-color:transparent;border-bottom-left-radius:0;border-bottom-right-radius:0;}
 .assign-now{font-size:13px;color:var(--text2);margin-bottom:10px;}
 .assign-now b{color:var(--blue);}
 .assign-opts{display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;}
