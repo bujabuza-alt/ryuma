@@ -10,6 +10,8 @@
 //   chk  마지막 확인 시각 (0 = 미확인)
 //   rq   직접 정한 요청 수량 (0 = 요청에서 뺌, 없으면 자동 계산)
 //   sent {q, ts} 사장님께 보내고 기다리는 중
+//   fav  true = 자주 쓰는 품목 (해제하면 필드를 지운다)
+// S.stockMenus: [{id, n 메뉴 이름, items:[품목 id]}] — 메뉴별 보기용. 레시피(recipe.js)와는 별개다.
 // 주의: Firebase는 undefined 값을 저장하지 못하므로 필드를 비울 때는 반드시 delete 한다.
 // ══════════════════════════════════════════════════════════
 
@@ -62,6 +64,8 @@ var STOCK_LV_LABEL  = {ok:'충분', low:'부족', out:'없음'};
 var stockSub       = 'check';  // 'check' | 'req' | 'hist'
 var stockTab       = '전체';
 var stockSearch    = '';
+var stockView      = 'cat';    // 재고 확인 묶음: 'cat'(분류별) | 'menu'(메뉴별)
+var stockMenuTab   = '';       // 고른 메뉴 id ('' = 전체)
 var stockAddCat    = null;     // 이름 입력칸이 열려 있는 카테고리
 var stockPickCat   = '';       // 검색 결과 아래 '추가'에서 고른 카테고리
 var stockSel       = null;     // 선택 모드: {품목 id: true}, 꺼져 있으면 null
@@ -70,7 +74,7 @@ var stockRenderPending = false;
 
 // 매장 전환 시 화면 상태 초기화
 function resetStockUi() {
-  stockSub = 'check'; stockTab = '전체'; stockSearch = ''; stockAddCat = null; stockPickCat = ''; stockSel = null;
+  stockSub = 'check'; stockTab = '전체'; stockSearch = ''; stockAddCat = null; stockPickCat = ''; stockSel = null; stockView = 'cat'; stockMenuTab = '';
   stockComposing = false; stockRenderPending = false;
   document.getElementById('stock-srch').value = '';
   document.getElementById('stock-list').innerHTML = '';
@@ -126,6 +130,9 @@ function stockReqQty(item) {
   if (item.unused || item.sent) return 0;
   return item.rq != null ? item.rq : stockNeed(item);
 }
+function stockMenu(id) { return (S.stockMenus || []).filter(function(m){ return m.id === id; })[0] || null; }
+function stockMenuItems(m) { return (m.items || []).map(stockItem).filter(function(i){ return i && !i.unused; }).sort(stockSortFav); }
+function stockSortFav(a, b) { return (b.fav ? 1 : 0) - (a.fav ? 1 : 0) || stockSortName(a, b); }
 function stockSelItems() { return (S.inventory || []).filter(function(i){ return stockSel && stockSel[i.id]; }); }
 function stockUnitOf(item) { return item.unit || '개'; }
 function stockSortName(a, b) { return (a.n || '').localeCompare(b.n || '', 'ko'); }
@@ -259,6 +266,8 @@ function quickAddStock(name, cat) {
 function renderStock() {
   if (!Array.isArray(S.inventory)) S.inventory = [];
   if (!Array.isArray(S.extHistory)) S.extHistory = [];
+  if (!Array.isArray(S.stockMenus)) S.stockMenus = [];
+  if (stockMenuTab && !stockMenu(stockMenuTab)) stockMenuTab = '';
   if (!S.stockCats || !S.stockCats.length) S.stockCats = DEFAULT_STOCK_CATS.slice();
   if (!S.stockUnits || !S.stockUnits.length) S.stockUnits = DEFAULT_STOCK_UNITS.slice();
   if (stockTab !== '전체' && stockCatList().indexOf(stockTab) < 0) stockTab = '전체';
@@ -277,8 +286,16 @@ function renderStockSubtabs() {
     b.classList.toggle('on', sub === stockSub);
     if (sub === 'req') b.textContent = '📨 요청 목록' + (n ? ' ' + n : '');
   });
+  renderOrderSides();
 }
 function renderStockCats() {
+  document.querySelectorAll('#stock-view [data-view]').forEach(function(b){ b.classList.toggle('on', b.getAttribute('data-view') === stockView); });
+  if (stockView === 'menu') {
+    document.getElementById('stock-cats').innerHTML = [{id:'', n:'전체'}].concat(S.stockMenus).map(function(m){
+      return '<button class="scat' + (m.id === stockMenuTab ? ' on' : '') + '" data-menu="' + esc(m.id) + '">' + esc(m.n) + '</button>';
+    }).join('') + '<button class="scat" data-menu-new>+ 메뉴</button>';
+    return;
+  }
   document.getElementById('stock-cats').innerHTML = ['전체'].concat(stockCatList()).map(function(c){
     return '<button class="scat' + (c === stockTab ? ' on' : '') + '" data-act="cat" data-cat="' + esc(c) + '">' + esc(c) + '</button>';
   }).join('');
@@ -296,7 +313,7 @@ function renderStockBody() {
   el.querySelectorAll('[data-keep]').forEach(function(inp){
     drafts[inp.getAttribute('data-keep')] = {v:inp.value, f:inp === document.activeElement, s:inp.selectionStart, e:inp.selectionEnd};
   });
-  var html = stockSub === 'check' ? stockCheckHtml() : stockSub === 'req' ? stockReqHtml() : stockHistHtml();
+  var html = stockSub === 'check' ? (stockView === 'menu' && !stockNorm(stockSearch) ? stockMenuHtml() : stockCheckHtml()) : stockSub === 'req' ? stockReqHtml() : stockHistHtml();
   var scroll = document.getElementById('stock-scroll'), top = scroll.scrollTop;
   el.innerHTML = html;
   scroll.scrollTop = top;
@@ -363,26 +380,37 @@ function stockRowHtml(item) {
     }).join('') + '</div>';
   }
   return '<div class="sk-row ' + st + (item.unused ? ' unused' : '') + '" data-id="' + esc(item.id) + '">'
+    + '<button class="sk-fav' + (item.fav ? ' on' : '') + '" data-act="fav" aria-pressed="' + !!item.fav + '" aria-label="' + esc(item.n) + ' 즐겨찾기">' + (item.fav ? '★' : '☆') + '</button>'
     + '<button class="sk-main" data-act="detail"><span class="sk-name">' + esc(item.n) + '</span>'
     + (sub.length ? '<span class="sk-sub">' + sub.join(' · ') + '</span>' : '') + '</button>'
     + ctl + '</div>';
 }
 function stockCheckHtml() {
   var q = stockNorm(stockSearch), list = stockVisible();
-  var groups = stockByCat(list);
+  var groups = stockByCat(list), favs = [];
+  if (!q && !stockSel) {
+    if (stockTab === '전체') { // 즐겨찾기는 맨 위 구역으로 모으고 아래 분류에서는 뺀다
+      groups.forEach(function(g){
+        favs = favs.concat(g.items.filter(function(i){ return i.fav; }));
+        g.items = g.items.filter(function(i){ return !i.fav; });
+      });
+    } else groups.forEach(function(g){ g.items.sort(stockSortFav); });
+  }
   if (!q) { // 비어 있어도 고른 카테고리·입력 중인 카테고리는 보여 준다
     [stockTab, stockAddCat].forEach(function(c){
       if (c && c !== '전체' && (stockTab === '전체' || stockTab === c) && !groups.some(function(g){ return g.cat === c; })) groups.push({cat:c, items:[]});
     });
   }
-  var html = groups.map(function(g){
+  var html = (favs.length ? '<section class="sk-sec"><div class="sk-sec-hd"><span class="sk-sec-name">⭐ 자주 쓰는 품목</span><span class="sk-sec-cnt">' + favs.length + '</span></div>'
+    + '<div class="sk-sec-body">' + favs.map(stockRowHtml).join('') + '</div></section>' : '')
+  + groups.map(function(g){
     var open = !q && stockAddCat === g.cat;
     return '<section class="sk-sec">'
       + '<div class="sk-sec-hd"><span class="sk-sec-name">' + esc(g.cat) + '</span><span class="sk-sec-cnt">' + g.items.length + '</span>'
         + (stockSel ? '<button class="bg" data-act="sel-cat" data-cat="' + esc(g.cat) + '">' + (stockAllSel(g.items) ? '해제' : '모두 선택') + '</button>' : q ? '' : '<button class="bg" data-act="add-open" data-cat="' + esc(g.cat) + '">' + (open ? '닫기' : '+ 추가') + '</button>') + '</div>'
       + (open ? '<div class="sk-add"><input class="fi" data-keep="add" id="sk-add-inp" maxlength="50" autocomplete="off" enterkeyhint="done" placeholder="이름 입력 후 엔터 (계속 추가)" aria-label="' + esc(g.cat) + ' 새 품목 이름"><button class="bp" data-act="add-one">추가</button></div>' : '')
       + (g.items.length ? '<div class="sk-sec-body">' + g.items.map(stockSel ? stockSelRowHtml : stockRowHtml).join('') + '</div>'
-        : open ? '' : '<div class="sk-empty">아직 품목이 없어요</div>')
+        : open ? '' : '<div class="sk-empty">' + (favs.some(function(i){ return stockCatOf(i) === g.cat; }) ? '모두 위 ⭐에 있어요' : '아직 품목이 없어요') + '</div>')
     + '</section>';
   }).join('');
   if (stockSel) return html || '<div class="sk-empty">선택할 품목이 없어요</div>';
@@ -395,6 +423,16 @@ function stockCheckHtml() {
       + '</select><button class="bp" style="flex:1;min-width:0;overflow-wrap:anywhere" data-act="add-search">+ "' + esc(stockSearch.trim()) + '" 추가</button></div>';
   }
   return html || '<div class="sk-empty">등록된 품목이 없어요.<br>위의 <b>+ 여러 개</b>로 한 번에 넣어 보세요.</div>';
+}
+// 메뉴별 보기: 메뉴마다 쓰는 품목을 같은 줄 모양으로 보여 준다 (여러 메뉴에 겹쳐도 된다)
+function stockMenuHtml() {
+  if (!S.stockMenus.length) return '<div class="sk-empty">메뉴를 만들고 쓰는 품목을 골라 두면<br>메뉴별로 재고를 확인할 수 있어요.<br><button class="bp" style="margin-top:12px" data-act="menu-new">+ 메뉴 만들기</button></div>';
+  return S.stockMenus.filter(function(m){ return !stockMenuTab || m.id === stockMenuTab; }).map(function(m){
+    var items = stockMenuItems(m);
+    return '<section class="sk-sec"><div class="sk-sec-hd"><span class="sk-sec-name">🍽 ' + esc(m.n) + '</span><span class="sk-sec-cnt">' + items.length + '</span>'
+      + '<button class="bg" data-act="menu-edit" data-menu="' + esc(m.id) + '">편집</button></div>'
+      + (items.length ? '<div class="sk-sec-body">' + items.map(stockRowHtml).join('') + '</div>' : '<div class="sk-empty">편집을 눌러 쓰는 품목을 골라 주세요</div>') + '</section>';
+  }).join('');
 }
 // 한 줄의 내용만 갱신한다. 요소를 갈아 끼우면 연달아 누르거나 길게 누를 때
 // (누르는 도중에 버튼이 바뀌어) 터치가 씹히므로 그대로 두고 값만 바꾼다.
@@ -622,6 +660,75 @@ function openStockBulk() {
   setTimeout(function(){ var t = document.getElementById('sk-b-txt'); if (t) t.focus(); }, 150);
 }
 
+// ── 메뉴 만들기 · 편집 ──
+function openStockMenuEdit(id) {
+  var menu = id ? stockMenu(id) : null, sel = {}, store = currentStore;
+  if (id && !menu) return;
+  (menu && menu.items || []).forEach(function(x){ sel[x] = true; });
+  // 고른 품목 → 즐겨찾기 → 이름순. 누를 때마다 줄이 움직이지 않도록 순서는 열 때 한 번만 정한다
+  var order = S.inventory.filter(function(i){ return !i.unused; }).sort(function(a, b){
+    return (sel[b.id] ? 1 : 0) - (sel[a.id] ? 1 : 0) || stockSortFav(a, b);
+  }).map(function(i){ return i.id; });
+  var cats = stockCatList(), pick = cats.indexOf('식재료') >= 0 ? '식재료' : cats[0];
+  stockModal(menu ? '메뉴 편집' : '새 메뉴',
+    '<div class="fg"><div class="fl">메뉴 이름 *</div><input class="fi" id="sk-m-n" maxlength="30" placeholder="예: 규동" value="' + esc(menu ? menu.n : '') + '"></div>'
+    + '<div class="fg"><div class="fl">쓰는 품목 <span id="sk-m-cnt"></span></div><input class="fi" id="sk-m-q" type="search" autocomplete="off" placeholder="품목 찾기 · 없으면 추가"></div>'
+    + '<div class="sk-par-list" id="sk-m-list" style="max-height:38vh"></div>'
+    + '<div class="abs"><button class="ab" style="background:var(--surf3);color:' + (menu ? 'var(--red2)' : 'var(--text2)') + '" id="sk-m-del">' + (menu ? '삭제' : '취소') + '</button>'
+    + '<button class="ab" style="background:var(--red);flex:2" id="sk-m-ok">저장</button></div>');
+  var qEl = document.getElementById('sk-m-q'), listEl = document.getElementById('sk-m-list');
+  function draw() {
+    var q = stockNorm(qEl.value);
+    var items = order.map(stockItem).filter(function(i){ return i && (!q || stockMatch(i.n, q)); });
+    document.getElementById('sk-m-cnt').textContent = order.filter(function(x){ return sel[x] && stockItem(x); }).length + '개';
+    listEl.innerHTML = items.map(function(i){
+      return '<button class="sk-row sk-pick' + (sel[i.id] ? ' sel' : '') + '" data-id="' + esc(i.id) + '" aria-pressed="' + !!sel[i.id] + '"><span class="sk-chk">' + (sel[i.id] ? '✓' : '') + '</span>'
+        + '<span class="sk-pick-main"><span class="sk-name">' + (i.fav ? '★ ' : '') + esc(i.n) + '</span><span class="sk-sub">' + esc(stockCatOf(i)) + '</span></span></button>';
+    }).join('') + (q && !stockFindByName(qEl.value)
+      ? '<div class="sk-add" style="padding:8px"><select class="fi" id="sk-m-cat" aria-label="카테고리">' + stockOpts(cats, pick) + '</select><button class="bp" style="flex:1;min-width:0;overflow-wrap:anywhere" id="sk-m-add">+ "' + esc(qEl.value.trim()) + '" 추가</button></div>'
+      : items.length ? '' : '<div class="sk-empty">' + (q ? '미사용 품목에 있어요' : '등록된 품목이 없어요') + '</div>');
+  }
+  draw();
+  qEl.addEventListener('input', draw);
+  listEl.addEventListener('change', function(e){ if (e.target.id === 'sk-m-cat') pick = e.target.value; });
+  listEl.addEventListener('click', function(e){
+    if (e.target.closest('#sk-m-add')) {
+      if (!quickAddStock(qEl.value, pick)) return;
+      var added = S.inventory[S.inventory.length - 1];
+      sel[added.id] = true; order.unshift(added.id);
+      qEl.value = ''; draw(); renderStock();
+      return;
+    }
+    var b = e.target.closest('[data-id]');
+    if (!b) return;
+    var x = b.getAttribute('data-id'), top = listEl.scrollTop;
+    if (sel[x]) delete sel[x]; else sel[x] = true;
+    draw(); listEl.scrollTop = top;
+  });
+  stockOn('sk-m-ok', 'click', function(){
+    if (store !== currentStore) return;
+    var n = document.getElementById('sk-m-n').value.trim();
+    if (!n) { showToast('메뉴 이름을 입력하세요'); return; }
+    if (S.stockMenus.some(function(m){ return m.id !== id && stockNorm(m.n) === stockNorm(n); })) { showToast('이미 같은 이름의 메뉴가 있어요'); return; }
+    var m = id ? stockMenu(id) : null; // 창이 열린 동안 동기화로 객체가 바뀌었을 수 있어 다시 찾는다
+    if (!m) { m = {id:id || uid()}; S.stockMenus.push(m); }
+    m.n = n;
+    m.items = Object.keys(sel).filter(stockItem);
+    if (!id) stockMenuTab = '';
+    stockView = 'menu';
+    saveData(); closeModal(); renderStock();
+    showToast('✅ ' + n + ' 저장');
+  });
+  stockOn('sk-m-del', 'click', function(){
+    if (!menu) { closeModal(); return; }
+    showConfirm('메뉴 삭제', '\'' + menu.n + '\' 메뉴를 삭제할까요?\n품목과 재고는 그대로 남아요.', '삭제', function(){
+      S.stockMenus = S.stockMenus.filter(function(m){ return m.id !== id; });
+      saveData(); closeModal(); renderStock();
+      showToast('🗑 삭제했어요');
+    });
+  });
+}
+
 // ── 적정 수량 정하기 ──
 function openStockPar(cat) {
   var groups = stockByCat(S.inventory.filter(function(i){ return !i.unused && stockMode(i) === 'num'; }));
@@ -750,6 +857,7 @@ function delStockItems(ids) {
   showConfirm('품목 삭제', items.length === 1 ? '\'' + names + '\' 품목을 삭제할까요?' : names + '\n\n품목 ' + items.length + '개를 삭제할까요? 되돌릴 수 없어요.', items.length === 1 ? '삭제' : items.length + '개 삭제', function(){
     // 확인 창이 떠 있는 동안 다른 기기에서 목록이 바뀌었을 수 있으므로 id로 지운다
     S.inventory = S.inventory.filter(function(i){ return ids.indexOf(i.id) < 0; });
+    S.stockMenus.forEach(function(m){ m.items = (m.items || []).filter(function(x){ return ids.indexOf(x) < 0; }); });
     stockSel = null;
     saveData(); renderStock();
     showToast('🗑 ' + (items.length > 1 ? items.length + '개 ' : '') + '삭제했어요');
@@ -757,7 +865,7 @@ function delStockItems(ids) {
 }
 function setStockSelMode(on) {
   stockSel = on ? {} : null;
-  if (on) { stockSub = 'check'; stockAddCat = null; }
+  if (on) { stockView = 'cat'; stockSub = 'check'; stockAddCat = null; }
   renderStock();
 }
 
@@ -878,7 +986,26 @@ document.getElementById('stock-srch').addEventListener('input', function(){
   renderStockBody();
   document.getElementById('stock-scroll').scrollTop = 0;
 });
+document.getElementById('stock-view').addEventListener('click', function(e){
+  var b = e.target.closest('[data-view]');
+  if (!b) return;
+  stockView = b.getAttribute('data-view');
+  stockSel = null; stockAddCat = null;
+  stockSearch = ''; document.getElementById('stock-srch').value = '';
+  renderStock();
+  document.getElementById('stock-scroll').scrollTop = 0;
+});
 document.getElementById('stock-cats').addEventListener('click', function(e){
+  if (e.target.closest('[data-menu-new]')) { openStockMenuEdit(null); return; }
+  var mb = e.target.closest('[data-menu]');
+  if (mb) {
+    stockMenuTab = mb.getAttribute('data-menu');
+    stockSearch = ''; document.getElementById('stock-srch').value = '';
+    this.querySelectorAll('.scat').forEach(function(x){ x.classList.toggle('on', x === mb); });
+    renderStockBody();
+    document.getElementById('stock-scroll').scrollTop = 0;
+    return;
+  }
   var b = e.target.closest('[data-cat]');
   if (!b) return;
   stockTab = b.getAttribute('data-cat');
@@ -941,6 +1068,13 @@ document.getElementById('stock-cats').addEventListener('click', function(e){
     var act = b.getAttribute('data-act'), holder = b.closest('[data-id]');
     var id = holder ? holder.getAttribute('data-id') : null, item = id ? stockItem(id) : null;
     if (act === 'detail') openStockDetail(id);
+    else if (act === 'fav' && item) {
+      if (item.fav) delete item.fav; else item.fav = true;
+      saveData(); renderStockBody();
+      showToast(item.fav ? '⭐ 자주 쓰는 품목에 넣었어요' : '즐겨찾기를 해제했어요');
+    }
+    else if (act === 'menu-new') openStockMenuEdit(null);
+    else if (act === 'menu-edit') openStockMenuEdit(b.getAttribute('data-menu'));
     else if (act === 'sel' && item && stockSel) stockToggleSel([item]);
     else if (act === 'sel-cat' && stockSel) {
       var sc = b.getAttribute('data-cat');

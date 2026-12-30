@@ -3,6 +3,9 @@
 #order.on{display:flex;}
 #order-subtabs{max-width:740px;width:100%;margin:0 auto;}
 #order-body{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:10px 10px 96px;}
+/* 맨 위 [식자재 | 외부발주] 전환 줄 */
+.order-sides{flex-shrink:0;max-width:740px;width:100%;margin:0 auto;padding:10px 10px 0;}
+.order-sides .od-seg-btn{flex:1;min-height:38px;font-size:14px;}
 .od-wrap{max-width:720px;margin:0 auto;display:flex;flex-direction:column;gap:10px;}
 
 /* 요약 */

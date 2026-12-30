@@ -76,6 +76,7 @@ function ensureImagesLoaded() {
     S.images = S.images.concat(list.filter(function(im) { return im && im.id && !have[im.id]; }));
     console.log('사진 목록 ' + list.length + '장 (기기 캐시, ' + (Date.now() - imgLoadStart) + 'ms)');
     if (currentTab === 'images') renderImagesTab();
+    else if (currentTab === 'recipe') renderRecipeTab();
   });
   function maybeFail() {
     if (imgLoaded || !sdkFailed || restState !== 'failed' || store !== currentStore) return;
@@ -126,6 +127,7 @@ function applyImageMeta(store, v, via) {
   saveImageMetaCache(store);
   if (!imgMetaSyncChecked) { imgMetaSyncChecked = true; syncMissingImageMeta(store); }
   if (currentTab === 'images') renderImagesTab();
+  else if (currentTab === 'recipe') renderRecipeTab();
 }
 
 // ── 목록(썸네일) 기기 캐시: IndexedDB ──
@@ -560,6 +562,29 @@ function removeImageCat(idx) {
   renderImagesTab();
 }
 
+// 압축된 사진 1장을 현재 매장에 저장한다 (이미지 탭 업로드·레시피 사진 공통).
+// id는 바로 돌려주고, done은 서버 저장이 끝나면 이행된다.
+function saveImageData(out, name, cat) {
+  var store = currentStore, id = imgKey(uid()), ts = Date.now();
+  var meta = { id: id, name: name, memo: '', cat: cat, ts: ts, thumb: out.thumb };
+  if (!S.images) S.images = [];
+  cacheFullImage(id, out.full);
+  if (!imgSdkLive) S.images.push(meta); // SDK 리스너가 살아 있으면 SDK가 바로 목록에 반영한다
+  if (currentTab === 'images') renderImagesTab();
+  var upd = {};
+  upd[imgFullPath(store, id)] = { id: id, name: name, dataUrl: out.full, memo: '', cat: cat, ts: ts };
+  upd[imgMetaPath(store, id)] = meta;
+  return { id: id, done: imgWrite(upd) };
+}
+function removeImageData(id) {
+  S.images = (S.images||[]).filter(function(im) { return im.id !== id; });
+  delete imgFullCache[id];
+  var upd = {};
+  upd[imgFullPath(currentStore, id)] = null;
+  upd[imgMetaPath(currentStore, id)] = null;
+  imgWrite(upd).catch(function() {});
+}
+
 // 새 사진 저장: 목록 로딩을 기다리지 않고 바로 저장한다 (목록이 아직 없으면 장수 제한만 건너뜀)
 function handleImageUpload(files) {
   if (!files || !files.length || !currentStore) return;
@@ -579,18 +604,8 @@ function handleImageUpload(files) {
     return chain.then(function() {
       if (store !== currentStore) return;
       return compressImageFile(file).then(function(out) {
-        var id = imgKey(uid());
-        var ts = Date.now();
-        var full = { id: id, name: file.name, dataUrl: out.full, memo: '', cat: '', ts: ts };
-        var meta = { id: id, name: file.name, memo: '', cat: '', ts: ts, thumb: out.thumb };
-        cacheFullImage(id, out.full);
-        if (!imgSdkLive) S.images.push(meta); // SDK 리스너가 살아 있으면 SDK가 바로 목록에 반영한다
-        if (currentTab === 'images') renderImagesTab();
-        var upd = {};
-        upd[imgFullPath(store, id)] = full;
-        upd[imgMetaPath(store, id)] = meta;
         // 다음 사진 압축은 저장 응답을 기다리지 않고 진행
-        imgWrite(upd).then(function() { saved++; }, function() { failed++; }).then(report);
+        saveImageData(out, file.name, '').done.then(function() { saved++; }, function() { failed++; }).then(report);
       }).catch(function(err) {
         console.error('Image compress failed:', err);
         failed++;
@@ -606,12 +621,7 @@ function handleImageUpload(files) {
 
 function deleteImage(id) {
   if (!confirm('이 이미지를 삭제하시겠습니까?')) return;
-  S.images = (S.images||[]).filter(function(im) { return im.id !== id; });
-  delete imgFullCache[id];
-  var upd = {};
-  upd[imgFullPath(currentStore, id)] = null;
-  upd[imgMetaPath(currentStore, id)] = null;
-  imgWrite(upd).catch(function() {});
+  removeImageData(id);
   renderImagesTab();
   closeModal();
 }

@@ -1,0 +1,65 @@
+/* ====== 레시피 탭 (목록 · 상세 · 편집) ====== */
+#recipe{flex:1;min-width:0;overflow:hidden;display:none;flex-direction:column;}
+#recipe.on{display:flex;}
+#recipe-body{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:10px 10px calc(40px + env(safe-area-inset-bottom));}
+.rc-wrap{max-width:720px;margin:0 auto;display:flex;flex-direction:column;gap:10px;}
+.rc-top{display:flex;gap:8px;}
+.rc-top .rv-srch{min-width:0;font-size:16px;}
+.rc-top .bp{min-height:40px;padding:0 14px;font-size:13px;flex-shrink:0;}
+.rc-cats{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;}
+.rc-cats:empty{display:none;}
+.rc-cats::-webkit-scrollbar{display:none;}
+
+.rc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;}
+.rc-card{position:relative;background:var(--surf);border:1px solid var(--border);border-radius:12px;overflow:hidden;}
+.rc-open{display:block;width:100%;height:100%;border:none;background:none;padding:0 0 10px;text-align:left;font-family:inherit;color:inherit;cursor:pointer;}
+.rc-ph{display:flex;align-items:center;justify-content:center;aspect-ratio:4/3;background:var(--surf2);font-size:28px;overflow:hidden;}
+.rc-ph img{width:100%;height:100%;object-fit:cover;display:block;}
+.rc-name{display:block;padding:8px 10px 0;font-size:15px;font-weight:800;color:var(--text);line-height:1.35;overflow-wrap:anywhere;}
+.rc-sub{display:block;font-size:12px;color:var(--text2);margin-top:2px;}
+.rc-open .rc-sub{padding:0 10px;}
+.rc-card .rc-fav{position:absolute;top:6px;right:6px;border-radius:50%;background:var(--surf);width:36px;height:36px;}
+
+.rc-bar{display:flex;align-items:center;gap:8px;}
+.rc-bar>span{flex:1;}
+.rc-bar-t{text-align:center;font-size:15px;font-weight:800;color:var(--text);}
+.rc-bar .bg,.rc-bar .bp{min-height:40px;padding:0 14px;font-size:13px;}
+.rc-del{color:var(--red2);}
+.rc-head{display:flex;align-items:center;gap:14px;}
+.rc-photo{width:42%;max-width:260px;flex-shrink:0;aspect-ratio:4/3;border:none;padding:0;border-radius:12px;overflow:hidden;background:var(--surf2);cursor:pointer;}
+.rc-photo img{width:100%;height:100%;object-fit:cover;display:block;}
+.rc-h{min-width:0;}
+.rc-title{font-size:22px;font-weight:800;color:var(--text);line-height:1.3;overflow-wrap:anywhere;}
+.rc-box{background:var(--surf);border:1px solid var(--border);border-radius:12px;padding:12px 14px;}
+.rc-box-hd{font-size:14px;font-weight:800;color:var(--text);margin-bottom:8px;}
+.rc-amt{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding-bottom:10px;border-bottom:1px solid var(--border);}
+.rc-amt .sk-val{min-width:76px;user-select:none;-webkit-user-select:none;}
+.rc-times{display:flex;gap:5px;}
+.rc-times .scat{padding:7px 11px;}
+.rc-ing{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--border);font-size:16px;color:var(--text);}
+.rc-ing:last-child{border-bottom:none;padding-bottom:0;}
+.rc-ing span{min-width:0;overflow-wrap:anywhere;}
+.rc-ing b{flex-shrink:0;font-weight:800;}
+.rc-steps{margin:0;padding-left:24px;font-size:16px;line-height:1.6;color:var(--text);}
+.rc-steps li{padding:4px 0 4px 4px;overflow-wrap:anywhere;}
+.rc-steps li::marker{font-weight:800;color:var(--red2);}
+.rc-memo{font-size:15px;line-height:1.6;color:var(--text);white-space:pre-line;overflow-wrap:anywhere;}
+
+.rc-form{display:flex;flex-direction:column;gap:10px;}
+.rc-form .rc-box-hd{margin-bottom:0;}
+.rc-form .fi{font-size:16px;min-width:0;}
+.rc-form textarea.fi{line-height:1.6;}
+.rc-base{display:flex;gap:6px;}
+.rc-base .fi{flex:1 1 0;}
+.rc-pick{display:flex;align-items:center;gap:8px;}
+.rc-pick .rc-ph{width:84px;flex-shrink:0;border-radius:10px;}
+.rc-pick .bg{min-height:38px;display:flex;align-items:center;}
+.rc-ing-row{display:flex;align-items:center;gap:5px;margin-bottom:6px;}
+.rc-ing-row .fi{padding-left:9px;padding-right:6px;}
+.rc-i-n{flex:1 1 0;}
+.rc-ing-row .rc-i-q{flex:0 0 66px;width:66px;}
+.rc-ing-row .rc-i-u{flex:0 0 64px;width:64px;}
+.rc-add{min-height:40px;}
+.rc-wrap>.od-copy{flex:none;}
+/* 추천 목록 화살표 자리 때문에 좁은 칸의 글자가 잘리지 않게 */
+.rc-form .fi::-webkit-calendar-picker-indicator{display:none!important;}

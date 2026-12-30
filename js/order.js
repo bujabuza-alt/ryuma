@@ -30,6 +30,7 @@ var ORDER_DEFAULT_PRODUCTS = [
 ];
 var ORDER_HISTORY_MAX = 500;
 
+var orderSide       = 'order';  // 발주 탭에서 마지막에 본 쪽: 'order'(식자재) | 'stock'(외부발주)
 var orderSub        = 'list';   // 'list' | 'db' | 'history'
 var orderBuiltSub   = null;     // 현재 #order-body 에 그려진 서브탭 (검색창 포커스 유지용)
 var orderDbSort     = 'name';   // 'name' | 'freq'
@@ -78,6 +79,10 @@ function applyOrderData(d) {
   if (d && (Array.isArray(d.extHistory) || !d._backupType)) {
     S.extHistory = Array.isArray(d.extHistory) ? d.extHistory.filter(Boolean) : [];
   }
+  // 외부발주 메뉴별 품목 · 레시피: 요청 내역과 같은 규칙
+  ['stockMenus', 'recipes'].forEach(function(k){
+    if (d && (Array.isArray(d[k]) || !d._backupType)) S[k] = Array.isArray(d[k]) ? d[k].filter(Boolean) : [];
+  });
   // 외부발주 품목을 모두 지운 경우: 키가 없다고 예전 목록·기본 품목을 되살리지 않는다
   if (d && d.stockEmpty && !(d.inventory && d.inventory.length)) S.inventory = [];
   if (!d || !d.orderInit) return;
@@ -204,8 +209,18 @@ function copyText(text, onDone) {
 // ══════════════════════════════════════════════════════════
 // 렌더
 // ══════════════════════════════════════════════════════════
+// 발주 탭 맨 위 [식자재 | 외부발주] 전환 줄
+function renderOrderSides() {
+  var n = stockReqItems().length;
+  document.querySelectorAll('.order-sides [data-side]').forEach(function(b){
+    var side = b.getAttribute('data-side');
+    b.classList.toggle('on', side === currentTab);
+    if (side === 'stock') b.textContent = '📨 외부발주' + (n ? ' ' + n : '');
+  });
+}
 function renderOrderTab() {
   ensureOrderState();
+  renderOrderSides();
   var tabs = document.querySelectorAll('#order-subtabs .staff-toptab');
   tabs.forEach(function(b){ b.classList.toggle('on', b.getAttribute('data-sub') === orderSub); });
   var fab = document.getElementById('order-btn-add');
@@ -566,6 +581,12 @@ function confirmDeleteOrderProduct(id) {
 }
 
 // ── 이벤트 바인딩 (발주) ──
+document.querySelectorAll('.order-sides').forEach(function(el){
+  el.addEventListener('click', function(e){
+    var b = e.target.closest('[data-side]');
+    if (b) switchTab(b.getAttribute('data-side'));
+  });
+});
 document.getElementById('order-subtabs').addEventListener('click', function(e){
   var b = e.target.closest('.staff-toptab');
   if (!b) return;

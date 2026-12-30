@@ -1539,7 +1539,7 @@ body.light .schrv-tag-call { color: #c03060; }
   background:var(--text);color:var(--surf);border-radius:12px;padding:11px 18px;font-size:13px;font-weight:700;
   z-index:9999;text-align:center;box-shadow:0 6px 24px rgba(0,0,0,.25);transition:opacity .3s ease;pointer-events:none;}
 
-/* 상단 탭 6개: 좁은 화면에서는 균등 분할해 가로 스크롤 없이 모두 보이게 */
+/* 상단 탭 7개: 좁은 화면에서는 균등 분할해 가로 스크롤 없이 모두 보이게 */
 @media (max-width:560px){
   #tb{padding:0 2px;gap:0;}
   #tb .tab{flex:1 1 auto;min-width:0;padding:10px 0;font-size:11px;white-space:nowrap;text-align:center;letter-spacing:-.02em;}

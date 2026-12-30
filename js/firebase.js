@@ -178,6 +178,8 @@ function exportBackupToFile() {
     orderItems: S.orderItems || [],
     orderHistory: S.orderHistory || [],
     extHistory: S.extHistory || [],
+    stockMenus: S.stockMenus || [],
+    recipes: S.recipes || [],
     confirmItems: getConfirmItemsForBackup()
   };
   var json = JSON.stringify(payload, null, 2);
@@ -241,6 +243,7 @@ function importBackupFromFile(file) {
     else if (currentTab === 'cust') renderCustTab();
     else if (currentTab === 'stock') renderStock();
     else if (currentTab === 'order') renderOrderTab();
+    else if (currentTab === 'recipe') renderRecipeTab();
     else if (currentTab === 'images') renderImagesTab();
     else if (currentTab === 'staff') renderStaffTab();
     else if (currentTab === 'stats') renderStatsTab();
@@ -306,6 +309,8 @@ function doActualSave() {
       mealOptions: S.mealOptions || {},
       dailyMeals: S.dailyMeals || {},
       extHistory: S.extHistory || [],
+      stockMenus: S.stockMenus || [],
+      recipes: S.recipes || [],
       _ts: ts
     };
     if (S._staffLogsMigrated) p._staffLogsMigrated = S._staffLogsMigrated;
@@ -440,6 +445,7 @@ function applyRemoteSnapshot(d, listenStore) {
   isSyncingFromRemote = false;
   if (currentTab === 'stock') renderStock();
   if (currentTab === 'order') renderOrderTab();
+  if (currentTab === 'recipe') renderRecipeTab();
   if (currentTab === 'images') renderImagesTab();
   if (currentTab === 'staff') renderStaffTab();
   if (currentTab === 'stats') renderStatsTab();
