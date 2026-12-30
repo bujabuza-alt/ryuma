@@ -67,10 +67,11 @@ function renderSidebar() {
 // ── 탭 전환 ──
 function switchTab(t) {
   currentTab = t;
+  if (t==='order' || t==='stock') orderSide = t; // 발주 탭을 다시 누르면 보던 쪽을 연다
   document.getElementById('t1').className = 'tab' + (t==='floor'?' on':'');
-  document.getElementById('t2').className = 'tab' + (t==='order'?' on':'');
+  document.getElementById('t2').className = 'tab' + (t==='order'||t==='stock'?' on':'');
   document.getElementById('t3').className = 'tab' + (t==='cust'?' on':'');
-  document.getElementById('t4').className = 'tab' + (t==='stock'?' on':'');
+  document.getElementById('t4').className = 'tab' + (t==='recipe'?' on':'');
   document.getElementById('t5').className = 'tab' + (t==='images'?' on':'');
   document.getElementById('t6').className = 'tab' + (t==='staff'?' on':'');
   document.getElementById('t7').className = 'tab' + (t==='stats'?' on':'');
@@ -79,6 +80,7 @@ function switchTab(t) {
   if (t==='cust') document.getElementById('cust').classList.add('on');
   else document.getElementById('cust').classList.remove('on');
   document.getElementById('order').classList.toggle('on', t==='order');
+  document.getElementById('recipe').classList.toggle('on', t==='recipe');
   if (t==='stock') document.getElementById('stock').classList.add('on');
   else document.getElementById('stock').classList.remove('on');
   if (t==='images') document.getElementById('images').classList.add('on');
@@ -96,6 +98,7 @@ function switchTab(t) {
   else if (t==='order') renderOrderTab();
   else if (t==='cust') renderCustTab();
   else if (t==='stock') renderStock();
+  else if (t==='recipe') openRecipeTab();
   else if (t==='images') openImagesTab();
   else if (t==='staff') renderStaffTab();
   else if (t==='stats') renderStatsTab();

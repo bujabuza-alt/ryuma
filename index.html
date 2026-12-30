@@ -17,6 +17,7 @@
 <link rel="stylesheet" href="style-stock.css">
 <link rel="stylesheet" href="style-extra.css">
 <link rel="stylesheet" href="style-order.css">
+<link rel="stylesheet" href="style-recipe.css">
 <link rel="stylesheet" href="style-stats.css">
 <link rel="apple-touch-icon" href="app_icon_preview.png">
 </head>
@@ -64,7 +65,7 @@
   <div id="tb">
     <button class="tab on" id="t1">🏠 홈</button>
     <button class="tab" id="t2">🛒 발주</button>
-    <button class="tab" id="t4">📨 외부발주</button>
+    <button class="tab" id="t4">📖 레시피</button>
     <button class="tab" id="t5">🖼 이미지</button>
     <button class="tab" id="t6">📅 스케줄</button>
     <button class="tab" id="t3">👤 손님</button>
@@ -149,6 +150,10 @@
     </div>
     <!-- 발주 탭 (order-checklist 이식) -->
     <div id="order">
+      <div class="order-sides"><div class="od-seg" role="group" aria-label="발주 종류">
+        <button class="od-seg-btn" data-side="order">🛒 식자재</button>
+        <button class="od-seg-btn" data-side="stock">📨 외부발주</button>
+      </div></div>
       <div class="staff-toptabs" id="order-subtabs">
         <button class="staff-toptab on" data-sub="list">📋 발주 목록</button>
         <button class="staff-toptab" data-sub="db">🗂 상품 관리</button>
@@ -160,6 +165,10 @@
 
     <!-- 외부발주 탭 (술·소모품 등: 남은 수 확인 → 사장님께 요청) -->
     <div id="stock">
+      <div class="order-sides"><div class="od-seg" role="group" aria-label="발주 종류">
+        <button class="od-seg-btn" data-side="order">🛒 식자재</button>
+        <button class="od-seg-btn" data-side="stock">📨 외부발주</button>
+      </div></div>
       <div class="staff-toptabs" id="stock-subtabs">
         <button class="staff-toptab on" data-sub="check">📦 재고 확인</button>
         <button class="staff-toptab" data-sub="req">📨 요청 목록</button>
@@ -173,12 +182,21 @@
           <button class="bg top-btn" id="stock-btn-sel">선택</button>
           <button class="bg top-btn" id="stock-btn-more" aria-label="더보기">⋯</button>
         </div>
-        <div id="stock-cats"></div>
+        <div id="stock-cat-row">
+          <div class="od-seg" id="stock-view" role="group" aria-label="묶어 보기">
+            <button class="od-seg-btn on" data-view="cat">분류</button>
+            <button class="od-seg-btn" data-view="menu">메뉴</button>
+          </div>
+          <div id="stock-cats"></div>
+        </div>
       </div>
       <div id="stock-scroll"><div id="stock-list"></div></div>
       <!-- 선택 모드에서만 표시 -->
       <div id="stock-selbar" style="display:none"></div>
     </div>
+
+    <!-- 레시피 탭: 목록 · 상세 · 편집을 js/recipe.js가 그린다 -->
+    <div id="recipe"><div id="recipe-body"></div></div>
 
     <!-- 이미지 탭 -->
     <div id="images">
@@ -231,6 +249,7 @@
 <script src="js/stock.js"></script>
 <script src="js/order.js"></script>
 <script src="js/images.js"></script>
+<script src="js/recipe.js"></script>
 <script src="js/schedule.js"></script>
 <script src="js/attendance.js"></script>
 <script src="js/stats.js"></script>
